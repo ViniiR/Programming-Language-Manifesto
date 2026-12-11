@@ -7,7 +7,9 @@ const Token = struct {
     lexeme: []const u8,
     pos: struct {
         line: u32,
+        // Line column where token starts
         col_start: u32,
+        // Line column after the final token character
         col_end: u32,
     },
 
@@ -20,87 +22,6 @@ const Token = struct {
             .col_end = 0,
         },
     };
-};
-
-const TokenKind = enum {
-    Identifier,
-    TypeIdentifier,
-    FuncIdentifier,
-
-    StringLiteral,
-    IntLiteral,
-    FloatLiteral,
-
-    LParen,
-    RParen,
-    LCurlyBrace,
-    RCurlyBrace,
-    LSquareBracket,
-    RSquareBracket,
-
-    Comma,
-    Period,
-    Colon,
-    Semicolon,
-    Exclamation,
-
-    Ampersand,
-    Pipe,
-    Caret,
-    Tilde,
-    DoubleLess,
-    DoubleMore,
-
-    Plus,
-    Minus,
-    Star,
-    Slash,
-    Percent,
-    PlusEqual,
-    MinusEqual,
-    StarEqual,
-    SlashEqual,
-    PercentEqual,
-
-    Equal,
-    DoubleEqual,
-    ExclamationEqual,
-
-    More,
-    MoreEqual,
-    Less,
-    LessEqual,
-
-    // DocComment,
-
-    // Keywords
-    True,
-    False,
-    None,
-
-    Func,
-    Return,
-
-    Const,
-    Let,
-
-    If,
-    Else,
-    And,
-    Or,
-
-    For,
-    While,
-    Cont,
-    Break,
-
-    Match,
-    When,
-
-    Export,
-    Import,
-
-    Eof,
 };
 
 pub fn tokenize2(
@@ -118,21 +39,10 @@ pub fn tokenize2(
         .col = 1, // I absolutely did not want it to start at 0
     };
     while (iterator.next()) |char| : (line_state.moveForward(char)) {
-        if (iterator.peek() == null) {
-            try token_list.append(allocator, .{
-                .kind = .Eof,
-                .lexeme = "Eof",
-                .pos = .{
-                    .line = line_state.line,
-                    .col_start = line_state.col,
-                    .col_end = line_state.col,
-                },
-            });
-            break;
-        }
+        var token = Token.empty;
 
         // zig fmt: off
-        const kind, const lexeme = 
+        const kind, const lexeme =
         switch (char) {
             ' ', '\n', '\t', '\r' => continue,
             '(' => .{  TokenKind.LParen,           "("  },
@@ -150,7 +60,7 @@ pub fn tokenize2(
                    .{  TokenKind.ExclamationEqual, "!=" }
                 else
                    .{  TokenKind.Exclamation,      "!"  },
-            
+
             '=' => if (iterator.peek() orelse '_' == '=')
                    .{  TokenKind.DoubleEqual,      "==" }
                 else
@@ -211,12 +121,22 @@ pub fn tokenize2(
             '^' => .{  TokenKind.Caret,            "^"  },
             '~' => .{  TokenKind.Tilde,            "~"  },
 
-            else => {
+            '@' => .{  TokenKind.At,               "@"  },
+
+            else => breakval: {
                 if (
-                    line_state.isAbsoluteFirst() and
-                    char == '#' and iterator.peek() orelse '_' == '!'
+                    char == '#' and
+                    line_state.isAbsoluteFirst()
                 ) {
-                    ignoreComment(&iterator); continue;
+                    // Special case for shebangs being allowed as
+                    // the first 2 characters
+                    if (
+                        iterator.peek() orelse '_' == '!'
+                    ) {
+                        ignoreComment(&iterator);
+                        continue;
+                    }
+                    break :breakval .{ TokenKind.Hash, "#" };
                 }
 
                 const err = try std.fmt.allocPrint(
@@ -236,26 +156,25 @@ pub fn tokenize2(
             iterator.skip(lexeme.len - 1);
         }
 
-        try token_list.append(allocator, .{
-            .kind = kind,
-            .lexeme = lexeme,
-            .pos = .{
-                .line = line_state.line,
-                .col_start = line_state.col,
-                .col_end = line_state.col - @as(u32, @intCast(lexeme.len)),
-            },
-        });
-    } else {
-        try token_list.append(allocator, .{
-            .kind = .Eof,
-            .lexeme = "Eof",
-            .pos = .{
-                .line = line_state.line,
-                .col_start = line_state.col,
-                .col_end = line_state.col,
-            },
-        });
+        token.kind = kind;
+        token.lexeme = lexeme;
+        token.pos = .{
+            .line = line_state.line,
+            .col_start = line_state.col,
+            .col_end = line_state.col + @as(u32, @intCast(lexeme.len)),
+        };
+        try token_list.append(allocator, token);
     }
+    // Append Eof after parsing tokens
+    try token_list.append(allocator, .{
+        .kind = .Eof,
+        .lexeme = "Eof",
+        .pos = .{
+            .line = line_state.line,
+            .col_start = line_state.col,
+            .col_end = line_state.col,
+        },
+    });
 
     for (token_list.items) |value| {
         std.debug.print("{any}\n", .{value});
@@ -292,3 +211,86 @@ fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
         continue;
     }
 }
+
+const TokenKind = enum {
+    Identifier,
+
+    // TODO:
+    StringLiteral,
+    IntLiteral,
+    FloatLiteral,
+
+    LParen,
+    RParen,
+    LCurlyBrace,
+    RCurlyBrace,
+    LSquareBracket,
+    RSquareBracket,
+
+    Comma,
+    Period,
+    Colon,
+    Semicolon,
+    Exclamation,
+
+    Ampersand,
+    Pipe,
+    Caret,
+    Tilde,
+    DoubleLess,
+    DoubleMore,
+
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Percent,
+    PlusEqual,
+    MinusEqual,
+    StarEqual,
+    SlashEqual,
+    PercentEqual,
+
+    Equal,
+    DoubleEqual,
+    ExclamationEqual,
+
+    More,
+    MoreEqual,
+    Less,
+    LessEqual,
+
+    Hash,
+    At,
+
+    // DocComment,
+
+    // Keywords
+    True,
+    False,
+    None,
+
+    Func,
+    Return,
+
+    Const,
+    Let,
+
+    If,
+    Else,
+    And,
+    Or,
+
+    For,
+    While,
+    Cont,
+    Break,
+
+    Match,
+    When,
+
+    Export,
+    Import,
+
+    Eof,
+};
