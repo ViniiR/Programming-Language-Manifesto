@@ -10,7 +10,7 @@ pub fn SliceIterator(comptime T: type) type {
         /// Private
         slice: []const T,
 
-        pub const Self = @This();
+        const Self = @This();
 
         /// Start new SliceIterator of type T
         pub fn init(data: []const T) Self {

@@ -1,5 +1,4 @@
 {
-    # TODO: add commit hash
     inputs.nixpkgs.url = "github:nixos/nixpkgs/3497aa5c9457a9d88d71fa93a4a8368816fbeeba";
     outputs = {
         self,

@@ -1,5 +1,6 @@
 const std = @import("std");
 const lib = @import("../lib/lib.zig");
+const main = @import("../main.zig");
 
 const Token = struct {
     kind: TokenKind,
@@ -102,7 +103,11 @@ const TokenKind = enum {
     Eof,
 };
 
-pub fn tokenize2(allocator: std.mem.Allocator, stream: []const u8) !void {
+pub fn tokenize2(
+    allocator: std.mem.Allocator,
+    stream: []const u8,
+    error_handler: *main.ErrorHandler,
+) !void {
     var token_list = std.ArrayList(Token).empty;
     defer token_list.deinit(allocator);
 
@@ -110,13 +115,9 @@ pub fn tokenize2(allocator: std.mem.Allocator, stream: []const u8) !void {
 
     var line_state: LineState = .{
         .line = 1,
-        .col = 1,
+        .col = 1, // I absolutely did not want it to start at 0
     };
-    while (iterator.next()) |char| {
-        if (line_state.col > 1) {
-            line_state.col += 1;
-        }
-
+    while (iterator.next()) |char| : (line_state.moveForward(char)) {
         if (iterator.peek() == null) {
             try token_list.append(allocator, .{
                 .kind = .Eof,
@@ -133,8 +134,7 @@ pub fn tokenize2(allocator: std.mem.Allocator, stream: []const u8) !void {
         // zig fmt: off
         const kind, const lexeme = 
         switch (char) {
-            ' ' => continue,
-            '\n'=> { line_state.moveLine(); continue; },
+            ' ', '\n', '\t', '\r' => continue,
             '(' => .{  TokenKind.LParen,           "("  },
             ')' => .{  TokenKind.RParen,           ")"  },
             '{' => .{  TokenKind.LCurlyBrace,      "{"  },
@@ -218,12 +218,15 @@ pub fn tokenize2(allocator: std.mem.Allocator, stream: []const u8) !void {
                 ) {
                     ignoreComment(&iterator); continue;
                 }
-                std.debug.print(
-                    "Unknown character: '{s}', at Ln: {any}, Col: {any}\n", .{
+
+                const err = try std.fmt.allocPrint(
+                    allocator,
+                    "Unknown character: '{s}', at Ln: {any}, Col: {any}", .{
                     &.{char},
                     line_state.line,
                     line_state.col,
                 });
+                try error_handler.add(allocator,err);
                 continue;
             },
         };
@@ -255,7 +258,7 @@ pub fn tokenize2(allocator: std.mem.Allocator, stream: []const u8) !void {
     }
 
     for (token_list.items) |value| {
-        std.debug.print("{s}\n", .{value.lexeme});
+        std.debug.print("{any}\n", .{value});
     }
 }
 
@@ -272,6 +275,14 @@ const LineState = struct {
 
     pub fn isAbsoluteFirst(self: *Self) bool {
         return self.line == 1 and self.col == 1;
+    }
+
+    fn moveForward(self: *LineState, char: u8) void {
+        if (char == '\n') {
+            self.moveLine();
+        } else {
+            self.col += 1;
+        }
     }
 };
 

@@ -2,9 +2,14 @@ const std = @import("std");
 const lib = @import("lib/lib.zig");
 const lexer = @import("frontend/lexer.zig");
 
+// https://craftinginterpreters.com/scanning.html
+
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
+
+    var error_handler = ErrorHandler.empty;
+    defer error_handler.deinit(arena);
 
     // TODO: pass it as arg 1
     const file = try std.Io.Dir.openFile(
@@ -16,5 +21,39 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
 
     const file_content = try lib.io.readFile(arena, io, file);
-    try lexer.tokenize2(arena,file_content);
+    try lexer.tokenize2(arena, file_content, &error_handler);
+
+    if (error_handler.had_error) {
+        error_handler.reportAll();
+    }
 }
+
+pub const ErrorHandler = struct {
+    error_list: std.ArrayList([]const u8),
+    had_error: bool,
+
+    const Self = @This();
+
+    pub const empty = Self{
+        .error_list = std.ArrayList([]const u8).empty,
+        .had_error = false,
+    };
+
+    pub fn add(self: *Self, allocator: std.mem.Allocator, msg: []const u8) !void {
+        try self.error_list.append(allocator, msg);
+        self.had_error = true;
+    }
+
+    pub fn reportAll(self: *const Self) void {
+        for (self.error_list.items) |err| {
+            std.debug.print("{s}\n", .{err});
+        }
+    }
+
+    pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
+        for (self.error_list.items) |err| {
+            allocator.free(err);
+        }
+        self.error_list.deinit(allocator);
+    }
+};
