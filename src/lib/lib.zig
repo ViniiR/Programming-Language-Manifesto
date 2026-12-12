@@ -4,7 +4,6 @@ pub const io = @import("io.zig");
 
 pub fn SliceIterator(comptime T: type) type {
     return struct {
-        // current: T,
         index: usize,
 
         /// Private
@@ -15,7 +14,6 @@ pub fn SliceIterator(comptime T: type) type {
         /// Start new SliceIterator of type T
         pub fn init(data: []const T) Self {
             return .{
-                // .current = data[0],
                 .index = 0,
 
                 .slice = data,
@@ -40,14 +38,20 @@ pub fn SliceIterator(comptime T: type) type {
 
             return self.slice[self.index];
         }
+        // Equivalent to peek but checks if result is same as char, if null returns false
+        pub fn nextIs(self: *const Self, char: u8) bool {
+            if (self.index >= self.slice.len) {
+                return false;
+            }
+
+            return self.slice[self.index] == char;
+        }
         /// Calling skip(1) is equivalent to next() but returning void
         pub fn skip(self: *Self, count: usize) void {
             const remaining = self.slice.len - self.index;
             const step = @min(count, remaining);
 
             self.index += step;
-            //
-            // self.current = self.slice[self.index];
         }
     };
 }

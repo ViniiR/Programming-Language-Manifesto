@@ -43,81 +43,83 @@ pub fn tokenize2(
         const kind, const lexeme =
         switch (char) {
             ' ', '\n', '\t', '\r' => continue,
-            '(' => .{  TokenKind.LParen,           "("  },
-            ')' => .{  TokenKind.RParen,           ")"  },
-            '{' => .{  TokenKind.LCurlyBrace,      "{"  },
-            '}' => .{  TokenKind.RCurlyBrace,      "}"  },
-            '[' => .{  TokenKind.LSquareBracket,   "["  },
-            ']' => .{  TokenKind.RSquareBracket,   "]"  },
-            ',' => .{  TokenKind.Comma,            ","  },
-            '.' => .{  TokenKind.Period,           "."  },
-            ':' => .{  TokenKind.Colon,            ":"  },
-            ';' => .{  TokenKind.Semicolon,        ";"  },
 
-            '!' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.ExclamationEqual, "!=" }
+            '(' => .{ TokenKind.LParen,           "("  },
+            ')' => .{ TokenKind.RParen,           ")"  },
+            '{' => .{ TokenKind.LCurlyBrace,      "{"  },
+            '}' => .{ TokenKind.RCurlyBrace,      "}"  },
+            '[' => .{ TokenKind.LSquareBracket,   "["  },
+            ']' => .{ TokenKind.RSquareBracket,   "]"  },
+
+            ',' => .{ TokenKind.Comma,            ","  },
+            '.' => .{ TokenKind.Period,           "."  },
+            ':' => .{ TokenKind.Colon,            ":"  },
+            ';' => .{ TokenKind.Semicolon,        ";"  },
+
+            '!' => if (iterator.nextIs('='))
+                   .{ TokenKind.ExclamationEqual, "!=" }
                 else
-                   .{  TokenKind.Exclamation,      "!"  },
+                   .{ TokenKind.Exclamation,      "!"  },
 
-            '=' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.DoubleEqual,      "==" }
+            '=' => if (iterator.nextIs('='))
+                   .{ TokenKind.DoubleEqual,      "==" }
                 else
-                   .{  TokenKind.Equal,            "="  },
+                   .{ TokenKind.Equal,            "="  },
 
-            '+' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.PlusEqual,        "+=" }
+            '+' => if (iterator.nextIs('='))
+                   .{ TokenKind.PlusEqual,        "+=" }
                 else
-                   .{  TokenKind.Plus,             "+"  },
+                   .{ TokenKind.Plus,             "+"  },
 
-            '-' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.MinusEqual,       "-=" }
+            '-' => if (iterator.nextIs('='))
+                   .{ TokenKind.MinusEqual,       "-=" }
                 else
-                   .{  TokenKind.Minus,            "-"  },
+                   .{ TokenKind.Minus,            "-"  },
 
-            '*' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.StarEqual,        "*=" }
+            '*' => if (iterator.nextIs('='))
+                   .{ TokenKind.StarEqual,        "*=" }
                 else
-                   .{  TokenKind.Star,             "*"  },
+                   .{ TokenKind.Star,             "*"  },
 
-            '/' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.SlashEqual,       "/=" }
-                else if (iterator.peek() orelse '_' == '/')
+            '/' => if (iterator.nextIs('='))
+                   .{ TokenKind.SlashEqual,       "/=" }
+                else if (iterator.nextIs('/'))
                     { ignoreComment(&iterator); continue; }
                 else
-                   .{  TokenKind.Slash,            "/"  },
+                   .{ TokenKind.Slash,            "/"  },
 
-            '%' => if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.PercentEqual,     "%=" }
+            '%' => if (iterator.nextIs('='))
+                   .{ TokenKind.PercentEqual,     "%=" }
                 else
-                   .{  TokenKind.Percent,          "%"  },
+                   .{ TokenKind.Percent,          "%"  },
 
-            '>' => if (iterator.peek() orelse '_' == '>')
-                   .{  TokenKind.DoubleMore,       ">>" }
-                else if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.MoreEqual,        ">=" }
+            '>' => if (iterator.nextIs('>'))
+                   .{ TokenKind.DoubleMore,       ">>" }
+                else if (iterator.nextIs('='))
+                   .{ TokenKind.MoreEqual,        ">=" }
                 else
-                   .{  TokenKind.More,             ">"  },
+                   .{ TokenKind.More,             ">"  },
 
-            '<' => if (iterator.peek() orelse '_' == '<')
-                   .{  TokenKind.DoubleLess,       "<<" }
-                else if (iterator.peek() orelse '_' == '=')
-                   .{  TokenKind.LessEqual,        "<=" }
+            '<' => if (iterator.nextIs('<'))
+                   .{ TokenKind.DoubleLess,       "<<" }
+                else if (iterator.nextIs('='))
+                   .{ TokenKind.LessEqual,        "<=" }
                 else
-                   .{  TokenKind.Less,             "<"  },
+                   .{ TokenKind.Less,             "<"  },
 
-            '&' => .{  TokenKind.Ampersand,        "&"  },
-            '|' => .{  TokenKind.Pipe,             "|"  },
-            '^' => .{  TokenKind.Caret,            "^"  },
-            '~' => .{  TokenKind.Tilde,            "~"  },
+            '&' => .{ TokenKind.Ampersand,        "&"  },
+            '|' => .{ TokenKind.Pipe,             "|"  },
+            '^' => .{ TokenKind.Caret,            "^"  },
+            '~' => .{ TokenKind.Tilde,            "~"  },
 
-            '@' => .{  TokenKind.At,               "@"  },
+            '@' => .{ TokenKind.At,               "@"  },
             else => breakval: {
                 if (char == '#') {
                     // Special case for shebangs being allowed as
                     // the first 2 characters
                     if (
                         line_state.isAbsoluteFirst() and
-                        iterator.peek() orelse '_' == '!'
+                        iterator.nextIs('!')
                     ) {
                         ignoreComment(&iterator);
                         continue;
@@ -194,7 +196,7 @@ const LineState = struct {
 };
 
 fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
-    while (iterator.peek() orelse '_' != '\n') {
+    while (!iterator.nextIs('\n')) {
         _ = iterator.next();
         continue;
     }
@@ -269,16 +271,17 @@ const TokenKind = enum {
     And,
     Or,
 
-    For,
-    While,
-    Cont,
-    Break,
+    // For,
+    // While,
+    // Cont,
+    // Break,
 
-    Match,
-    When,
+    // Match,
+    // When,
 
     Export,
     Import,
+    As,
 
     Eof,
 };
