@@ -39,8 +39,6 @@ pub fn tokenize2(
         .col = 1, // I absolutely did not want it to start at 0
     };
     while (iterator.next()) |char| : (line_state.moveForward(char)) {
-        var token = Token.empty;
-
         // zig fmt: off
         const kind, const lexeme =
         switch (char) {
@@ -85,15 +83,6 @@ pub fn tokenize2(
                    .{  TokenKind.SlashEqual,       "/=" }
                 else if (iterator.peek() orelse '_' == '/')
                     { ignoreComment(&iterator); continue; }
-                    // TODO: assert has identical behavior
-                    // while (iterator.peek() orelse '_' != '\n') {
-                    //     _ = iterator.next();
-                    //     continue;
-                    // }
-                    // else {
-                    //     _ = iterator.next();
-                    //     continue;
-                    // }
                 else
                    .{  TokenKind.Slash,            "/"  },
 
@@ -122,15 +111,12 @@ pub fn tokenize2(
             '~' => .{  TokenKind.Tilde,            "~"  },
 
             '@' => .{  TokenKind.At,               "@"  },
-
             else => breakval: {
-                if (
-                    char == '#' and
-                    line_state.isAbsoluteFirst()
-                ) {
+                if (char == '#') {
                     // Special case for shebangs being allowed as
                     // the first 2 characters
                     if (
+                        line_state.isAbsoluteFirst() and
                         iterator.peek() orelse '_' == '!'
                     ) {
                         ignoreComment(&iterator);
@@ -156,12 +142,14 @@ pub fn tokenize2(
             iterator.skip(lexeme.len - 1);
         }
 
-        token.kind = kind;
-        token.lexeme = lexeme;
-        token.pos = .{
-            .line = line_state.line,
-            .col_start = line_state.col,
-            .col_end = line_state.col + @as(u32, @intCast(lexeme.len)),
+        const token = Token{
+            .kind = kind,
+            .lexeme = lexeme,
+            .pos = .{
+                .line = line_state.line,
+                .col_start = line_state.col,
+                .col_end = line_state.col + @as(u32, @intCast(lexeme.len)),
+            },
         };
         try token_list.append(allocator, token);
     }
