@@ -5,7 +5,10 @@ const lexer = @import("frontend/lexer.zig");
 // https://craftinginterpreters.com/scanning.html
 
 pub fn main(init: std.process.Init) !void {
-    const arena = init.arena.allocator();
+    var arena_gpa = std.heap.ArenaAllocator.init(init.gpa);
+    defer arena_gpa.deinit();
+    const arena = arena_gpa.allocator();
+
     const io = init.io;
 
     var error_handler = ErrorHandler.empty;
