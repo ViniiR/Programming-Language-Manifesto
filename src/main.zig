@@ -24,7 +24,7 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
 
     const file_content = try lib.io.readFile(arena, io, file);
-    try lexer.tokenize2(arena, file_content, &error_handler);
+    try lexer.tokenize(arena, file_content, &error_handler);
 
     if (error_handler.had_error) {
         error_handler.reportAll();

@@ -24,7 +24,7 @@ const Token = struct {
     };
 };
 
-pub fn tokenize2(
+pub fn tokenize(
     allocator: std.mem.Allocator,
     stream: []const u8,
     error_handler: *main.ErrorHandler,
@@ -39,6 +39,8 @@ pub fn tokenize2(
         .col = 1, // I absolutely did not want it to start at 0
     };
     while (iterator.next()) |char| : (line_state.moveForward(char)) {
+        const first_col = line_state.col;
+
         // zig fmt: off
         const kind, const lexeme =
         switch (char) {
@@ -113,6 +115,11 @@ pub fn tokenize2(
             '~' => .{ TokenKind.Tilde,            "~"  },
 
             '@' => .{ TokenKind.At,               "@"  },
+
+            // TODO: assign bitwise operators
+
+            '"' => try parseString(allocator, &iterator, &line_state, error_handler),
+
             else => breakval: {
                 if (char == '#') {
                     // Special case for shebangs being allowed as
@@ -132,7 +139,7 @@ pub fn tokenize2(
                     "Unknown character: '{s}', at Ln: {any}, Col: {any}", .{
                     &.{char},
                     line_state.line,
-                    line_state.col,
+                    first_col,
                 });
                 try error_handler.add(allocator,err);
                 continue;
@@ -140,8 +147,9 @@ pub fn tokenize2(
         };
         // zig fmt: on
 
-        if (lexeme.len > 1) {
-            iterator.skip(lexeme.len - 1);
+        // StringLiteral walks by itself
+        if (kind != .StringLiteral) {
+            walkToken(&iterator, &line_state, char, lexeme);
         }
 
         const token = Token{
@@ -149,8 +157,8 @@ pub fn tokenize2(
             .lexeme = lexeme,
             .pos = .{
                 .line = line_state.line,
-                .col_start = line_state.col,
-                .col_end = line_state.col + @as(u32, @intCast(lexeme.len)),
+                .col_start = first_col,
+                .col_end = first_col + @as(u32, @intCast(lexeme.len)),
             },
         };
         try token_list.append(allocator, token);
@@ -169,6 +177,60 @@ pub fn tokenize2(
     for (token_list.items) |value| {
         std.debug.print("{any}\n", .{value});
     }
+}
+
+fn walkToken(
+    iterator: *lib.SliceIterator(u8),
+    line_state: *LineState,
+    char: u8,
+    lexeme: []const u8,
+) void {
+    if (lexeme.len > 1) {
+        iterator.skip(lexeme.len - 1);
+        for (0..lexeme.len - 1) |_| {
+            line_state.moveForward(char);
+        }
+    }
+}
+
+fn parseString(
+    allocator: std.mem.Allocator,
+    iterator: *lib.SliceIterator(u8),
+    line_state: *LineState,
+    error_handler: *main.ErrorHandler,
+) !@Tuple(&.{ TokenKind, []const u8 }) {
+    var lexeme = std.ArrayList(u8).empty;
+    errdefer lexeme.deinit(allocator);
+
+    try lexeme.append(allocator, '"');
+
+    const first_line = line_state.line;
+    const first_col = line_state.col;
+
+    // TODO: add \" escaping
+    while (iterator.next()) |char| {
+        // NOTE: break skips while increment
+        line_state.moveForward(char);
+        if (char == '"') {
+            break;
+        }
+
+        if (char == '\n' or iterator.peek() == null) {
+            const msg = try std.fmt.allocPrint(
+                allocator,
+                "String literal at Ln: {any}, Col: {any} was not terminated in line {any}",
+                .{ first_line, first_col, first_line },
+            );
+            try error_handler.add(allocator, msg);
+            break;
+        }
+
+        try lexeme.append(allocator, char);
+    }
+
+    try lexeme.append(allocator, '"');
+
+    return .{ TokenKind.StringLiteral, lexeme.items };
 }
 
 const LineState = struct {
