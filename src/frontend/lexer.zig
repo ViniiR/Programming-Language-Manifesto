@@ -71,6 +71,8 @@ pub fn tokenize(
 
             '+' => if (iterator.nextIs('='))
                    .{ TokenKind.PlusEqual,        "+=" }
+                else if (iterator.nextIs('+'))
+                   .{ TokenKind.PlusPlus,         "++" }
                 else
                    .{ TokenKind.Plus,             "+"  },
 
@@ -97,14 +99,14 @@ pub fn tokenize(
                    .{ TokenKind.Percent,          "%"  },
 
             '>' => if (iterator.nextIs('>'))
-                   .{ TokenKind.DoubleMore,       ">>" }
+                   .{ TokenKind.GreaterGreater,   ">>" }
                 else if (iterator.nextIs('='))
-                   .{ TokenKind.MoreEqual,        ">=" }
+                   .{ TokenKind.GreaterEqual,     ">=" }
                 else
-                   .{ TokenKind.More,             ">"  },
+                   .{ TokenKind.Greater,          ">"  },
 
             '<' => if (iterator.nextIs('<'))
-                   .{ TokenKind.DoubleLess,       "<<" }
+                   .{ TokenKind.LessLess,         "<<" }
                 else if (iterator.nextIs('='))
                    .{ TokenKind.LessEqual,        "<=" }
                 else
@@ -113,7 +115,6 @@ pub fn tokenize(
             '&' => .{ TokenKind.Ampersand,        "&"  },
             '|' => .{ TokenKind.Pipe,             "|"  },
             '^' => .{ TokenKind.Caret,            "^"  },
-            '~' => .{ TokenKind.Tilde,            "~"  },
 
             '@' => .{ TokenKind.At,               "@"  },
 
@@ -312,7 +313,6 @@ fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
 pub const TokenKind = enum {
     Identifier,
 
-    // TODO:
     StringLiteral,
     IntLiteral,
     FloatLiteral,
@@ -333,9 +333,14 @@ pub const TokenKind = enum {
     Ampersand,
     Pipe,
     Caret,
-    Tilde,
-    DoubleLess,
-    DoubleMore,
+    LessLess,
+    GreaterGreater,
+    // TODO:
+    // AmpersandEqual,
+    // PipeEqual,
+    // CaretEqual,
+    // LessLessEqual,
+    // GreaterGreaterEqual,
 
     Plus,
     Minus,
@@ -347,13 +352,14 @@ pub const TokenKind = enum {
     StarEqual,
     SlashEqual,
     PercentEqual,
+    PlusPlus,
 
     Equal,
     DoubleEqual,
     ExclamationEqual,
 
-    More,
-    MoreEqual,
+    Greater,
+    GreaterEqual,
     Less,
     LessEqual,
 

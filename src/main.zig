@@ -69,7 +69,10 @@ pub const ErrorHandler = struct {
 
     pub fn reportAll(self: *const Self) void {
         for (self.error_list.items) |err| {
-            std.debug.print("{s}:{d}:{d}: {s}\n", .{ err.filepath, err.line, err.column, err.message });
+            std.debug.print(
+                "{s}:{d}:{d}: {s}\n",
+                .{ err.filepath, err.line, err.column, err.message },
+            );
         }
     }
 
