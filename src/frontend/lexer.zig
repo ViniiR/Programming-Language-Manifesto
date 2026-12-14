@@ -27,6 +27,7 @@ const Token = struct {
 pub fn tokenize(
     allocator: std.mem.Allocator,
     stream: []const u8,
+    filepath: []const u8,
     error_handler: *main.ErrorHandler,
 ) !void {
     var token_list = std.ArrayList(Token).empty;
@@ -118,7 +119,13 @@ pub fn tokenize(
 
             // TODO: assign bitwise operators
 
-            '"' => try parseString(allocator, &iterator, &line_state, error_handler),
+            '"' => try parseString(
+                allocator,
+                &iterator,
+                &line_state,
+                filepath,
+                error_handler,
+            ),
 
             else => breakval: {
                 if (char == '#') {
@@ -136,12 +143,16 @@ pub fn tokenize(
 
                 const err = try std.fmt.allocPrint(
                     allocator,
-                    "Unknown character '{s}' at Ln: {any}, Col: {any}", .{
-                    &.{char},
+                    "unknown character '{c}'",
+                    .{char},
+                );
+                try error_handler.add(
+                    allocator,
+                    err,
                     line_state.line,
-                    first_col,
-                });
-                try error_handler.add(allocator,err);
+                    line_state.col,
+                    filepath,
+                );
                 continue;
             },
         };
@@ -175,7 +186,7 @@ pub fn tokenize(
     });
 
     for (token_list.items) |value| {
-        std.debug.print("{s}: '{s}'\n", .{@tagName(value.kind), value.lexeme});
+        std.debug.print("{s}: '{s}'\n", .{ @tagName(value.kind), value.lexeme });
     }
 }
 
@@ -200,6 +211,7 @@ fn parseString(
     allocator: std.mem.Allocator,
     iterator: *lib.SliceIterator(u8),
     line_state: *LineState,
+    filepath: []const u8,
     error_handler: *main.ErrorHandler,
 ) !@Tuple(&.{ TokenKind, []const u8 }) {
     const ESCAPE_CHAR: u8 = '\\';
@@ -207,33 +219,29 @@ fn parseString(
     var lexeme = std.ArrayList(u8).empty;
     errdefer lexeme.deinit(allocator);
 
-    const first_line = line_state.line;
-    const first_col = line_state.col;
-
     // TODO: add interpolation
 
+    line_state.moveForward('"');
     while (iterator.next()) |current| {
         var char = current;
-
-        // NOTE: break skips while increment
-        line_state.moveForward(char);
         if (char == '"') {
             break;
         }
 
         if (char == '\n' or iterator.peek() == null) {
-            const msg = try std.fmt.allocPrint(
+            try error_handler.add(
                 allocator,
-                "String literal at Ln: {any}, Col: {any} was not terminated in line {any}",
-                .{ first_line, first_col, first_line },
+                "string literal was not terminated in the same line",
+                line_state.line,
+                line_state.col,
+                filepath,
             );
-            try error_handler.add(allocator, msg);
             break;
         }
 
         if (char == ESCAPE_CHAR) {
-            const nextChar = iterator.next().?;
-            line_state.moveForward(nextChar);
+            const nextChar = iterator.next() orelse break;
+            line_state.moveForward('_'); // if it is \n it moves to next line when should not
 
             const escaped_char: u8 = switch (nextChar) {
                 'n' => '\n',
@@ -245,10 +253,16 @@ fn parseString(
                 else => {
                     const msg = try std.fmt.allocPrint(
                         allocator,
-                        "Invalid escape character '{c}' at Ln: {any}, Col: {any}",
-                        .{ nextChar, line_state.line, line_state.col },
+                        "invalid escape character '{c}'",
+                        .{nextChar},
                     );
-                    try error_handler.add(allocator, msg);
+                    try error_handler.add(
+                        allocator,
+                        msg,
+                        line_state.line,
+                        line_state.col,
+                        filepath,
+                    );
                     continue;
                 },
             };
@@ -257,6 +271,8 @@ fn parseString(
         }
 
         try lexeme.append(allocator, char);
+
+        line_state.moveForward(char);
     }
 
     return .{ TokenKind.StringLiteral, lexeme.items };

@@ -15,47 +15,67 @@ pub fn main(init: std.process.Init) !void {
     defer error_handler.deinit(arena);
 
     // TODO: pass it as arg 1
+    const sub_path = "main.txt";
     const file = try std.Io.Dir.openFile(
         std.Io.Dir.cwd(),
         io,
-        "main.txt",
+        sub_path,
         .{ .mode = .read_only },
     );
     defer file.close(io);
 
     const file_content = try lib.io.readFile(arena, io, file);
-    try lexer.tokenize(arena, file_content, &error_handler);
+    try lexer.tokenize(arena, file_content, sub_path, &error_handler);
 
     if (error_handler.had_error) {
         error_handler.reportAll();
     }
 }
 
+pub const Error = struct {
+    message: []const u8,
+    filepath: []const u8,
+    line: u32,
+    column: u32,
+};
+
 pub const ErrorHandler = struct {
-    error_list: std.ArrayList([]const u8),
+    error_list: std.ArrayList(Error),
     had_error: bool,
 
     const Self = @This();
 
     pub const empty = Self{
-        .error_list = std.ArrayList([]const u8).empty,
+        .error_list = std.ArrayList(Error).empty,
         .had_error = false,
     };
 
-    pub fn add(self: *Self, allocator: std.mem.Allocator, msg: []const u8) !void {
-        try self.error_list.append(allocator, msg);
+    pub fn add(
+        self: *Self,
+        allocator: std.mem.Allocator,
+        msg: []const u8,
+        line: u32,
+        column: u32,
+        filepath: []const u8,
+    ) !void {
+        try self.error_list.append(allocator, .{
+            .message = msg,
+            .filepath = filepath,
+            .line = line,
+            .column = column,
+        });
         self.had_error = true;
     }
 
     pub fn reportAll(self: *const Self) void {
         for (self.error_list.items) |err| {
-            std.debug.print("{s}\n", .{err});
+            std.debug.print("{s}:{d}:{d}: {s}\n", .{ err.filepath, err.line, err.column, err.message });
         }
     }
 
     pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
         for (self.error_list.items) |err| {
-            allocator.free(err);
+            allocator.free(err.message);
         }
         self.error_list.deinit(allocator);
     }
