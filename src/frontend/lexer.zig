@@ -136,7 +136,7 @@ pub fn tokenize(
 
                 const err = try std.fmt.allocPrint(
                     allocator,
-                    "Unknown character: '{s}', at Ln: {any}, Col: {any}", .{
+                    "Unknown character '{s}' at Ln: {any}, Col: {any}", .{
                     &.{char},
                     line_state.line,
                     first_col,
@@ -175,7 +175,7 @@ pub fn tokenize(
     });
 
     for (token_list.items) |value| {
-        std.debug.print("{any}\n", .{value});
+        std.debug.print("{s}: '{s}'\n", .{@tagName(value.kind), value.lexeme});
     }
 }
 
@@ -193,22 +193,28 @@ fn walkToken(
     }
 }
 
+// TODO: FIXME: there may be a bug where in an input of "\n""
+// the second line string has incorrect positioning
+// should this be fixed? it is invalid input
 fn parseString(
     allocator: std.mem.Allocator,
     iterator: *lib.SliceIterator(u8),
     line_state: *LineState,
     error_handler: *main.ErrorHandler,
 ) !@Tuple(&.{ TokenKind, []const u8 }) {
+    const ESCAPE_CHAR: u8 = '\\';
+
     var lexeme = std.ArrayList(u8).empty;
     errdefer lexeme.deinit(allocator);
-
-    try lexeme.append(allocator, '"');
 
     const first_line = line_state.line;
     const first_col = line_state.col;
 
-    // TODO: add \" escaping
-    while (iterator.next()) |char| {
+    // TODO: add interpolation
+
+    while (iterator.next()) |current| {
+        var char = current;
+
         // NOTE: break skips while increment
         line_state.moveForward(char);
         if (char == '"') {
@@ -225,10 +231,33 @@ fn parseString(
             break;
         }
 
+        if (char == ESCAPE_CHAR) {
+            const nextChar = iterator.next().?;
+            line_state.moveForward(nextChar);
+
+            const escaped_char: u8 = switch (nextChar) {
+                'n' => '\n',
+                'r' => '\r',
+                't' => '\t',
+                '\\' => '\\',
+                '"' => '"',
+                '$' => '$',
+                else => {
+                    const msg = try std.fmt.allocPrint(
+                        allocator,
+                        "Invalid escape character '{c}' at Ln: {any}, Col: {any}",
+                        .{ nextChar, line_state.line, line_state.col },
+                    );
+                    try error_handler.add(allocator, msg);
+                    continue;
+                },
+            };
+
+            char = escaped_char;
+        }
+
         try lexeme.append(allocator, char);
     }
-
-    try lexeme.append(allocator, '"');
 
     return .{ TokenKind.StringLiteral, lexeme.items };
 }
@@ -264,7 +293,7 @@ fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
     }
 }
 
-const TokenKind = enum {
+pub const TokenKind = enum {
     Identifier,
 
     // TODO:
