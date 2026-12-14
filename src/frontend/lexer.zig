@@ -159,8 +159,14 @@ pub fn tokenize(
         };
         // zig fmt: on
 
-        // StringLiteral walks by itself
+        var token_back_col: u32 = first_col + @as(u32, @truncate(lexeme.len));
+        if (kind == .StringLiteral) {
+            // Accounts for stripped double quotes
+            token_back_col += 2;
+        }
+
         if (kind != .StringLiteral) {
+            // StringLiteral walks by itself
             walkToken(&iterator, &line_state, char, lexeme);
         }
 
@@ -170,7 +176,7 @@ pub fn tokenize(
             .pos = .{
                 .line = line_state.line,
                 .col_start = first_col,
-                .col_end = first_col + @as(u32, @intCast(lexeme.len)),
+                .col_end = token_back_col,
             },
         };
         try token_list.append(allocator, token);
@@ -187,7 +193,16 @@ pub fn tokenize(
     });
 
     for (token_list.items) |value| {
-        std.debug.print("{s}: '{s}'\n", .{ @tagName(value.kind), value.lexeme });
+        std.debug.print(
+            "{d}:{d}-{d}|{s}: '{s}'\n",
+            .{
+                value.pos.line,
+                value.pos.col_start,
+                value.pos.col_end,
+                @tagName(value.kind),
+                value.lexeme,
+            },
+        );
     }
 }
 
@@ -221,7 +236,6 @@ fn parseString(
     errdefer lexeme.deinit(allocator);
 
     // TODO: add interpolation
-
     line_state.moveForward('"');
     while (iterator.next()) |current| {
         var char = current;
