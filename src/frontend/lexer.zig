@@ -167,13 +167,13 @@ pub fn tokenize(
         // zig fmt: on
 
         var token_back_col: u32 = first_col + @as(u32, @truncate(lexeme.len));
-        if (kind == .StringLiteral) {
-            // Accounts for stripped double quotes
-            token_back_col += 2;
-        }
 
         switch (kind) {
-            .StringLiteral, .IntLiteral, .FloatLiteral => {},
+            .StringLiteral => {
+                // Accounts for stripped double quotes
+                token_back_col += 2;
+            },
+            .IntLiteral, .FloatLiteral => {}, // no op
             else => {
                 walkToken(&iterator, &line_state, char, lexeme);
             },
