@@ -128,6 +128,13 @@ pub fn tokenize(
                 error_handler,
             ),
 
+            '0'...'9' => try parseNumber(
+                allocator,
+                &iterator,
+                char,
+                &line_state,
+            ),
+
             else => breakval: {
                 if (char == '#') {
                     // Special case for shebangs being allowed as
@@ -165,9 +172,11 @@ pub fn tokenize(
             token_back_col += 2;
         }
 
-        if (kind != .StringLiteral) {
-            // StringLiteral walks by itself
-            walkToken(&iterator, &line_state, char, lexeme);
+        switch (kind) {
+            .StringLiteral, .IntLiteral, .FloatLiteral => {},
+            else => {
+                walkToken(&iterator, &line_state, char, lexeme);
+            },
         }
 
         const token = Token{
@@ -291,6 +300,56 @@ fn parseString(
     }
 
     return .{ TokenKind.StringLiteral, lexeme.items };
+}
+
+// TODO: handle decimal separators, do not allow leading or trailing, or repetition, nor one before or after '.'
+fn parseNumber(
+    allocator: std.mem.Allocator,
+    iterator: *lib.SliceIterator(u8),
+    first_char: u8,
+    line_state: *LineState,
+) !@Tuple(&.{ TokenKind, []const u8 }) {
+    const DECIMAL_SEPARATOR: u8 = '.';
+
+    var lexeme = std.ArrayList(u8).empty;
+    errdefer lexeme.deinit(allocator);
+    try lexeme.append(allocator, first_char);
+
+    var kind: TokenKind = .IntLiteral;
+
+    while (iterator.peek()) |char| {
+        if (!isNumber(char)) {
+            break;
+        }
+        const it = iterator.next().?;
+        try lexeme.append(allocator, it);
+        line_state.moveForward(it);
+    }
+
+    if (iterator.nextIs(DECIMAL_SEPARATOR) and isNumber(iterator.peekBeyond())) {
+        kind = .FloatLiteral;
+        const dot = iterator.next().?;
+        line_state.moveForward(dot);
+        try lexeme.append(allocator, dot);
+
+        while (iterator.peek()) |char| {
+            if (!isNumber(char)) {
+                break;
+            }
+            const it = iterator.next().?;
+            try lexeme.append(allocator, it);
+            line_state.moveForward(it);
+        }
+    }
+
+    return .{ kind, lexeme.items };
+}
+
+fn isNumber(char: ?u8) bool {
+    if (char == null) {
+        return false;
+    }
+    return char.? >= '0' and char.? <= '9';
 }
 
 const LineState = struct {

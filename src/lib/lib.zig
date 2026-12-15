@@ -38,6 +38,14 @@ pub fn SliceIterator(comptime T: type) type {
 
             return self.slice[self.index];
         }
+        /// Returns value after the next value if exists, does not modify the iterator
+        pub fn peekBeyond(self: *const Self) ?T {
+            if (self.index + 1 >= self.slice.len) {
+                return null;
+            }
+
+            return self.slice[self.index + 1];
+        }
         // Equivalent to peek but checks if result is same as char, if null returns false
         pub fn nextIs(self: *const Self, char: u8) bool {
             if (self.index >= self.slice.len) {
