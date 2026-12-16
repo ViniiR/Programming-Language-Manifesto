@@ -43,80 +43,80 @@ pub fn tokenize(
         const first_col = line_state.col;
 
         // zig fmt: off
-        const kind, const lexeme =
+        const kind, const lexeme, const width: u32 =
         switch (char) {
-            ' ', '\n', '\t', '\r' => continue,
+            ' ', '\n', '\t', '\r' =>               continue,
 
-            '(' => .{ TokenKind.LParen,           "("  },
-            ')' => .{ TokenKind.RParen,           ")"  },
-            '{' => .{ TokenKind.LCurlyBrace,      "{"  },
-            '}' => .{ TokenKind.RCurlyBrace,      "}"  },
-            '[' => .{ TokenKind.LSquareBracket,   "["  },
-            ']' => .{ TokenKind.RSquareBracket,   "]"  },
+            '(' => .{ TokenKind.LParen,           "(" , 1 },
+            ')' => .{ TokenKind.RParen,           ")" , 1 },
+            '{' => .{ TokenKind.LCurlyBrace,      "{" , 1 },
+            '}' => .{ TokenKind.RCurlyBrace,      "}" , 1 },
+            '[' => .{ TokenKind.LSquareBracket,   "[" , 1 },
+            ']' => .{ TokenKind.RSquareBracket,   "]" , 1 },
 
-            ',' => .{ TokenKind.Comma,            ","  },
-            '.' => .{ TokenKind.Period,           "."  },
-            ':' => .{ TokenKind.Colon,            ":"  },
-            ';' => .{ TokenKind.Semicolon,        ";"  },
+            ',' => .{ TokenKind.Comma,            "," , 1 },
+            '.' => .{ TokenKind.Period,           "." , 1 },
+            ':' => .{ TokenKind.Colon,            ":" , 1 },
+            ';' => .{ TokenKind.Semicolon,        ";" , 1 },
 
             '!' => if (iterator.nextIs('='))
-                   .{ TokenKind.ExclamationEqual, "!=" }
+                   .{ TokenKind.ExclamationEqual, "!=", 2 }
                 else
-                   .{ TokenKind.Exclamation,      "!"  },
+                   .{ TokenKind.Exclamation,      "!" , 1 },
 
             '=' => if (iterator.nextIs('='))
-                   .{ TokenKind.DoubleEqual,      "==" }
+                   .{ TokenKind.DoubleEqual,      "==", 2 }
                 else
-                   .{ TokenKind.Equal,            "="  },
+                   .{ TokenKind.Equal,            "=" , 1 },
 
             '+' => if (iterator.nextIs('='))
-                   .{ TokenKind.PlusEqual,        "+=" }
+                   .{ TokenKind.PlusEqual,        "+=", 2 }
                 else if (iterator.nextIs('+'))
-                   .{ TokenKind.PlusPlus,         "++" }
+                   .{ TokenKind.PlusPlus,         "++", 2 }
                 else
-                   .{ TokenKind.Plus,             "+"  },
+                   .{ TokenKind.Plus,             "+" , 1 },
 
             '-' => if (iterator.nextIs('='))
-                   .{ TokenKind.MinusEqual,       "-=" }
+                   .{ TokenKind.MinusEqual,       "-=", 2 }
                 else
-                   .{ TokenKind.Minus,            "-"  },
+                   .{ TokenKind.Minus,            "-" , 1 },
 
             '*' => if (iterator.nextIs('='))
-                   .{ TokenKind.StarEqual,        "*=" }
+                   .{ TokenKind.StarEqual,        "*=", 2 }
                 else
-                   .{ TokenKind.Star,             "*"  },
+                   .{ TokenKind.Star,             "*" , 1 },
 
             '/' => if (iterator.nextIs('='))
-                   .{ TokenKind.SlashEqual,       "/=" }
+                   .{ TokenKind.SlashEqual,       "/=", 2 }
                 else if (iterator.nextIs('/'))
                     { ignoreComment(&iterator); continue; }
                 else
-                   .{ TokenKind.Slash,            "/"  },
+                   .{ TokenKind.Slash,            "/" , 1 },
 
             '%' => if (iterator.nextIs('='))
-                   .{ TokenKind.PercentEqual,     "%=" }
+                   .{ TokenKind.PercentEqual,     "%=", 2 }
                 else
-                   .{ TokenKind.Percent,          "%"  },
+                   .{ TokenKind.Percent,          "%" , 1 },
 
             '>' => if (iterator.nextIs('>'))
-                   .{ TokenKind.GreaterGreater,   ">>" }
+                   .{ TokenKind.GreaterGreater,   ">>", 2 }
                 else if (iterator.nextIs('='))
-                   .{ TokenKind.GreaterEqual,     ">=" }
+                   .{ TokenKind.GreaterEqual,     ">=", 2 }
                 else
-                   .{ TokenKind.Greater,          ">"  },
+                   .{ TokenKind.Greater,          ">" , 1 },
 
             '<' => if (iterator.nextIs('<'))
-                   .{ TokenKind.LessLess,         "<<" }
+                   .{ TokenKind.LessLess,         "<<", 2 }
                 else if (iterator.nextIs('='))
-                   .{ TokenKind.LessEqual,        "<=" }
+                   .{ TokenKind.LessEqual,        "<=", 2 }
                 else
-                   .{ TokenKind.Less,             "<"  },
+                   .{ TokenKind.Less,             "<" , 1 },
 
-            '&' => .{ TokenKind.Ampersand,        "&"  },
-            '|' => .{ TokenKind.Pipe,             "|"  },
-            '^' => .{ TokenKind.Caret,            "^"  },
+            '&' => .{ TokenKind.Ampersand,        "&" , 1 },
+            '|' => .{ TokenKind.Pipe,             "|" , 1 },
+            '^' => .{ TokenKind.Caret,            "^" , 1 },
 
-            '@' => .{ TokenKind.At,               "@"  },
+            '@' => .{ TokenKind.At,               "@" , 1 },
 
             // TODO: assign bitwise operators
 
@@ -146,7 +146,7 @@ pub fn tokenize(
                         ignoreComment(&iterator);
                         continue;
                     }
-                    break :breakval .{ TokenKind.Hash, "#" };
+                    break :breakval .{ TokenKind.Hash, "#", 1 };
                 }
 
                 const err = try std.fmt.allocPrint(
@@ -166,15 +166,12 @@ pub fn tokenize(
         };
         // zig fmt: on
 
-        var token_back_col: u32 = first_col + @as(u32, @truncate(lexeme.len));
-
         switch (kind) {
-            .StringLiteral => {
-                // Accounts for stripped double quotes
-                token_back_col += 2;
-            },
-            .IntLiteral, .FloatLiteral => {}, // no op
+            // These tokens all walk by themselves
+            .StringLiteral, .IntLiteral, .FloatLiteral => {},
             else => {
+                // Tokens who are not complex, e.g. At most 3 chars long and not alphanumerical
+                // don't walk by themselves
                 walkToken(&iterator, &line_state, char, lexeme);
             },
         }
@@ -185,7 +182,7 @@ pub fn tokenize(
             .pos = .{
                 .line = line_state.line,
                 .col_start = first_col,
-                .col_end = token_back_col,
+                .col_end = first_col + width,
             },
         };
         try token_list.append(allocator, token);
@@ -238,11 +235,13 @@ fn parseString(
     line_state: *LineState,
     filepath: []const u8,
     error_handler: *main.ErrorHandler,
-) !@Tuple(&.{ TokenKind, []const u8 }) {
+) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
     const ESCAPE_CHAR: u8 = '\\';
 
     var lexeme = std.ArrayList(u8).empty;
     errdefer lexeme.deinit(allocator);
+
+    var width: u32 = 1;
 
     // TODO: add interpolation
     line_state.moveForward('"');
@@ -292,14 +291,16 @@ fn parseString(
             };
 
             char = escaped_char;
+            width += 1;
         }
 
         try lexeme.append(allocator, char);
-
         line_state.moveForward('_'); // if it is \n it moves to next line when should not
+        width += 1;
     }
+    width += 1;
 
-    return .{ TokenKind.StringLiteral, lexeme.items };
+    return .{ TokenKind.StringLiteral, lexeme.items, width };
 }
 
 // TODO: handle decimal separators, do not allow leading or trailing, or repetition, nor one before or after '.'
@@ -308,12 +309,14 @@ fn parseNumber(
     iterator: *lib.SliceIterator(u8),
     first_char: u8,
     line_state: *LineState,
-) !@Tuple(&.{ TokenKind, []const u8 }) {
+) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
     const DECIMAL_SEPARATOR: u8 = '.';
 
     var lexeme = std.ArrayList(u8).empty;
     errdefer lexeme.deinit(allocator);
     try lexeme.append(allocator, first_char);
+
+    var width: u32 = 1;
 
     var kind: TokenKind = .IntLiteral;
 
@@ -324,6 +327,7 @@ fn parseNumber(
         const it = iterator.next().?;
         try lexeme.append(allocator, it);
         line_state.moveForward(it);
+        width += 1;
     }
 
     if (iterator.nextIs(DECIMAL_SEPARATOR) and isNumber(iterator.peekBeyond())) {
@@ -331,6 +335,7 @@ fn parseNumber(
         const dot = iterator.next().?;
         line_state.moveForward(dot);
         try lexeme.append(allocator, dot);
+        width += 1;
 
         while (iterator.peek()) |char| {
             if (!isNumber(char)) {
@@ -339,10 +344,11 @@ fn parseNumber(
             const it = iterator.next().?;
             try lexeme.append(allocator, it);
             line_state.moveForward(it);
+            width += 1;
         }
     }
 
-    return .{ kind, lexeme.items };
+    return .{ kind, lexeme.items, width };
 }
 
 fn isNumber(char: ?u8) bool {
