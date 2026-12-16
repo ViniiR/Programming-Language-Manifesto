@@ -151,7 +151,7 @@ pub fn tokenize(
 
                 const err = try std.fmt.allocPrint(
                     allocator,
-                    "unknown character '{c}'",
+                    "unexpected character '{c}'",
                     .{char},
                 );
                 try error_handler.add(
@@ -170,7 +170,7 @@ pub fn tokenize(
             // These tokens all walk by themselves
             .StringLiteral, .IntLiteral, .FloatLiteral => {},
             else => {
-                // Tokens who are not complex, e.g. At most 3 chars long and not alphanumerical
+                // Tokens that are not complex, e.g. At most 3 chars long and not alphanumerical
                 // don't walk by themselves
                 walkToken(&iterator, &line_state, char, lexeme);
             },
