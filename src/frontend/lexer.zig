@@ -296,7 +296,7 @@ fn parseString(
 
         try lexeme.append(allocator, char);
 
-        line_state.moveForward(char);
+        line_state.moveForward('_'); // if it is \n it moves to next line when should not
     }
 
     return .{ TokenKind.StringLiteral, lexeme.items };

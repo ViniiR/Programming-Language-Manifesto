@@ -54,6 +54,14 @@ pub fn SliceIterator(comptime T: type) type {
 
             return self.slice[self.index] == char;
         }
+        // Equivalent to nextIs but checks the value after the next value
+        pub fn nextBeyondIs(self: *const Self, char: u8) bool {
+            if (self.index + 1 >= self.slice.len) {
+                return false;
+            }
+
+            return self.slice[self.index + 1] == char;
+        }
         /// Calling skip(1) is equivalent to next() but returning void
         pub fn skip(self: *Self, count: usize) void {
             const remaining = self.slice.len - self.index;
