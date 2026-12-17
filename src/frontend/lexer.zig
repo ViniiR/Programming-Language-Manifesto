@@ -168,6 +168,7 @@ pub fn tokenize(
                     "unexpected character '{c}'",
                     .{char},
                 );
+                errdefer allocator.free(err);
                 try error_handler.add(
                     allocator,
                     err,
@@ -291,6 +292,7 @@ fn parseString(
                         "invalid escape character '{c}'",
                         .{nextChar},
                     );
+                    errdefer allocator.free(msg);
                     try lexer_state.error_handler.add(
                         allocator,
                         msg,
