@@ -1,6 +1,8 @@
 const std = @import("std");
 const lib = @import("../lib/lib.zig");
 const main = @import("../main.zig");
+const TokenKind = @import("./TokenKind.zig").TokenKind;
+const LexerState = @import("./LexerState.zig");
 
 const Token = struct {
     kind: TokenKind,
@@ -35,12 +37,14 @@ pub fn tokenize(
 
     var iterator = lib.SliceIterator(u8).init(stream);
 
-    var line_state: LineState = .{
+    var lexer_state: LexerState = .{
+        .filepath = filepath,
         .line = 1,
         .col = 1, // I absolutely did not want it to start at 0
+        .error_handler = error_handler,
     };
-    while (iterator.next()) |char| : (line_state.moveForward(char)) {
-        const first_col = line_state.col;
+    while (iterator.next()) |char| : (lexer_state.moveForward(char)) {
+        const first_col = lexer_state.col;
 
         // zig fmt: off
         const kind, const lexeme, const width: u32 =
@@ -123,16 +127,14 @@ pub fn tokenize(
             '"' => try parseString(
                 allocator,
                 &iterator,
-                &line_state,
-                filepath,
-                error_handler,
+                &lexer_state,
             ),
 
             '0'...'9' => try parseNumber(
                 allocator,
                 &iterator,
                 char,
-                &line_state,
+                &lexer_state,
             ),
 
             else => breakval: {
@@ -140,7 +142,7 @@ pub fn tokenize(
                     // Special case for shebangs being allowed as
                     // the first 2 characters
                     if (
-                        line_state.isAbsoluteFirst() and
+                        lexer_state.isAbsoluteFirst() and
                         iterator.nextIs('!')
                     ) {
                         ignoreComment(&iterator);
@@ -157,8 +159,8 @@ pub fn tokenize(
                 try error_handler.add(
                     allocator,
                     err,
-                    line_state.line,
-                    line_state.col,
+                    lexer_state.line,
+                    lexer_state.col,
                     filepath,
                 );
                 continue;
@@ -172,7 +174,7 @@ pub fn tokenize(
             else => {
                 // Tokens that are not complex, e.g. At most 3 chars long and not alphanumerical
                 // don't walk by themselves
-                walkToken(&iterator, &line_state, char, lexeme);
+                walkToken(&iterator, &lexer_state, char, lexeme);
             },
         }
 
@@ -180,7 +182,7 @@ pub fn tokenize(
             .kind = kind,
             .lexeme = lexeme,
             .pos = .{
-                .line = line_state.line,
+                .line = lexer_state.line,
                 .col_start = first_col,
                 .col_end = first_col + width,
             },
@@ -192,9 +194,9 @@ pub fn tokenize(
         .kind = .Eof,
         .lexeme = "Eof",
         .pos = .{
-            .line = line_state.line,
-            .col_start = line_state.col,
-            .col_end = line_state.col,
+            .line = lexer_state.line,
+            .col_start = lexer_state.col,
+            .col_end = lexer_state.col,
         },
     });
 
@@ -214,14 +216,14 @@ pub fn tokenize(
 
 fn walkToken(
     iterator: *lib.SliceIterator(u8),
-    line_state: *LineState,
+    lexer_state: *LexerState,
     char: u8,
     lexeme: []const u8,
 ) void {
     if (lexeme.len > 1) {
         iterator.skip(lexeme.len - 1);
         for (0..lexeme.len - 1) |_| {
-            line_state.moveForward(char);
+            lexer_state.moveForward(char);
         }
     }
 }
@@ -232,9 +234,7 @@ fn walkToken(
 fn parseString(
     allocator: std.mem.Allocator,
     iterator: *lib.SliceIterator(u8),
-    line_state: *LineState,
-    filepath: []const u8,
-    error_handler: *main.ErrorHandler,
+    lexer_state: *LexerState,
 ) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
     const ESCAPE_CHAR: u8 = '\\';
 
@@ -244,7 +244,7 @@ fn parseString(
     var width: u32 = 1;
 
     // TODO: add interpolation
-    line_state.moveForward('"');
+    lexer_state.moveForward('"');
     while (iterator.next()) |current| {
         var char = current;
         if (char == '"') {
@@ -252,19 +252,19 @@ fn parseString(
         }
 
         if (char == '\n' or iterator.peek() == null) {
-            try error_handler.add(
+            try lexer_state.error_handler.add(
                 allocator,
                 "string literal was not terminated in the same line",
-                line_state.line,
-                line_state.col,
-                filepath,
+                lexer_state.line,
+                lexer_state.col,
+                lexer_state.filepath,
             );
             break;
         }
 
         if (char == ESCAPE_CHAR) {
             const nextChar = iterator.next() orelse break;
-            line_state.moveForward('_'); // if it is \n it moves to next line when should not
+            lexer_state.moveForward('_'); // if it is \n it moves to next line when should not
 
             const escaped_char: u8 = switch (nextChar) {
                 'n' => '\n',
@@ -279,12 +279,12 @@ fn parseString(
                         "invalid escape character '{c}'",
                         .{nextChar},
                     );
-                    try error_handler.add(
+                    try lexer_state.error_handler.add(
                         allocator,
                         msg,
-                        line_state.line,
-                        line_state.col,
-                        filepath,
+                        lexer_state.line,
+                        lexer_state.col,
+                        lexer_state.filepath,
                     );
                     continue;
                 },
@@ -295,7 +295,7 @@ fn parseString(
         }
 
         try lexeme.append(allocator, char);
-        line_state.moveForward('_'); // if it is \n it moves to next line when should not
+        lexer_state.moveForward('_'); // if it is \n it moves to next line when should not
         width += 1;
     }
     width += 1;
@@ -308,7 +308,7 @@ fn parseNumber(
     allocator: std.mem.Allocator,
     iterator: *lib.SliceIterator(u8),
     first_char: u8,
-    line_state: *LineState,
+    lexer_state: *LexerState,
 ) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
     const DECIMAL_SEPARATOR: u8 = '.';
 
@@ -326,14 +326,14 @@ fn parseNumber(
         }
         const it = iterator.next().?;
         try lexeme.append(allocator, it);
-        line_state.moveForward(it);
+        lexer_state.moveForward(it);
         width += 1;
     }
 
     if (iterator.nextIs(DECIMAL_SEPARATOR) and isNumber(iterator.peekBeyond())) {
         kind = .FloatLiteral;
         const dot = iterator.next().?;
-        line_state.moveForward(dot);
+        lexer_state.moveForward(dot);
         try lexeme.append(allocator, dot);
         width += 1;
 
@@ -343,44 +343,13 @@ fn parseNumber(
             }
             const it = iterator.next().?;
             try lexeme.append(allocator, it);
-            line_state.moveForward(it);
+            lexer_state.moveForward(it);
             width += 1;
         }
     }
 
     return .{ kind, lexeme.items, width };
 }
-
-fn isNumber(char: ?u8) bool {
-    if (char == null) {
-        return false;
-    }
-    return char.? >= '0' and char.? <= '9';
-}
-
-const LineState = struct {
-    line: u32,
-    col: u32,
-
-    const Self = @This();
-
-    pub fn moveLine(self: *Self) void {
-        self.line += 1;
-        self.col = 1;
-    }
-
-    pub fn isAbsoluteFirst(self: *Self) bool {
-        return self.line == 1 and self.col == 1;
-    }
-
-    fn moveForward(self: *LineState, char: u8) void {
-        if (char == '\n') {
-            self.moveLine();
-        } else {
-            self.col += 1;
-        }
-    }
-};
 
 fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
     while (!iterator.nextIs('\n')) {
@@ -389,91 +358,9 @@ fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
     }
 }
 
-pub const TokenKind = enum {
-    Identifier,
-
-    StringLiteral,
-    IntLiteral,
-    FloatLiteral,
-
-    LParen,
-    RParen,
-    LCurlyBrace,
-    RCurlyBrace,
-    LSquareBracket,
-    RSquareBracket,
-
-    Comma,
-    Period,
-    Colon,
-    Semicolon,
-    Exclamation,
-
-    Ampersand,
-    Pipe,
-    Caret,
-    LessLess,
-    GreaterGreater,
-    // TODO:
-    // AmpersandEqual,
-    // PipeEqual,
-    // CaretEqual,
-    // LessLessEqual,
-    // GreaterGreaterEqual,
-
-    Plus,
-    Minus,
-    Star,
-    Slash,
-    Percent,
-    PlusEqual,
-    MinusEqual,
-    StarEqual,
-    SlashEqual,
-    PercentEqual,
-    PlusPlus,
-
-    Equal,
-    DoubleEqual,
-    ExclamationEqual,
-
-    Greater,
-    GreaterEqual,
-    Less,
-    LessEqual,
-
-    Hash,
-    At,
-
-    // DocComment,
-
-    // Keywords
-    True,
-    False,
-    None,
-
-    Func,
-    Return,
-
-    Const,
-    Let,
-
-    If,
-    Else,
-    And,
-    Or,
-
-    // For,
-    // While,
-    // Cont,
-    // Break,
-
-    // Match,
-    // When,
-
-    Export,
-    Import,
-    As,
-
-    Eof,
-};
+fn isNumber(char: ?u8) bool {
+    if (char == null) {
+        return false;
+    }
+    return char.? >= '0' and char.? <= '9';
+}
