@@ -49,80 +49,92 @@ pub fn tokenize(
         // zig fmt: off
         const kind, const lexeme, const width: u32 =
         switch (char) {
-            ' ', '\n', '\t', '\r' =>               continue,
+            ' ', '\n', '\t', '\r' =>                   continue,
 
-            '(' => .{ TokenKind.LParen,           "(" , 1 },
-            ')' => .{ TokenKind.RParen,           ")" , 1 },
-            '{' => .{ TokenKind.LCurlyBrace,      "{" , 1 },
-            '}' => .{ TokenKind.RCurlyBrace,      "}" , 1 },
-            '[' => .{ TokenKind.LSquareBracket,   "[" , 1 },
-            ']' => .{ TokenKind.RSquareBracket,   "]" , 1 },
+            '(' => .{ TokenKind.LParen,              "(" ,  1 },
+            ')' => .{ TokenKind.RParen,              ")" ,  1 },
+            '{' => .{ TokenKind.LCurlyBrace,         "{" ,  1 },
+            '}' => .{ TokenKind.RCurlyBrace,         "}" ,  1 },
+            '[' => .{ TokenKind.LSquareBracket,      "[" ,  1 },
+            ']' => .{ TokenKind.RSquareBracket,      "]" ,  1 },
 
-            ',' => .{ TokenKind.Comma,            "," , 1 },
-            '.' => .{ TokenKind.Period,           "." , 1 },
-            ':' => .{ TokenKind.Colon,            ":" , 1 },
-            ';' => .{ TokenKind.Semicolon,        ";" , 1 },
+            ',' => .{ TokenKind.Comma,               ","  , 1 },
+            '.' => .{ TokenKind.Period,              "."  , 1 },
+            ':' => .{ TokenKind.Colon,               ":"  , 1 },
+            ';' => .{ TokenKind.Semicolon,           ";"  , 1 },
 
             '!' => if (iterator.nextIs('='))
-                   .{ TokenKind.ExclamationEqual, "!=", 2 }
+                   .{ TokenKind.ExclamationEqual,    "!=" , 2 }
                 else
-                   .{ TokenKind.Exclamation,      "!" , 1 },
+                   .{ TokenKind.Exclamation,         "!"  , 1 },
 
             '=' => if (iterator.nextIs('='))
-                   .{ TokenKind.DoubleEqual,      "==", 2 }
+                   .{ TokenKind.EqualEqual,          "==" , 2 }
                 else
-                   .{ TokenKind.Equal,            "=" , 1 },
+                   .{ TokenKind.Equal,               "="  , 1 },
 
             '+' => if (iterator.nextIs('='))
-                   .{ TokenKind.PlusEqual,        "+=", 2 }
+                   .{ TokenKind.PlusEqual,           "+=" , 2 }
                 else if (iterator.nextIs('+'))
-                   .{ TokenKind.PlusPlus,         "++", 2 }
+                   .{ TokenKind.PlusPlus,            "++" , 2 }
                 else
-                   .{ TokenKind.Plus,             "+" , 1 },
+                   .{ TokenKind.Plus,                "+"  , 1 },
 
             '-' => if (iterator.nextIs('='))
-                   .{ TokenKind.MinusEqual,       "-=", 2 }
+                   .{ TokenKind.MinusEqual,          "-=" , 2 }
                 else
-                   .{ TokenKind.Minus,            "-" , 1 },
+                   .{ TokenKind.Minus,               "-"  , 1 },
 
             '*' => if (iterator.nextIs('='))
-                   .{ TokenKind.StarEqual,        "*=", 2 }
+                   .{ TokenKind.StarEqual,           "*=" , 2 }
                 else
-                   .{ TokenKind.Star,             "*" , 1 },
+                   .{ TokenKind.Star,                "*"  , 1 },
 
             '/' => if (iterator.nextIs('='))
-                   .{ TokenKind.SlashEqual,       "/=", 2 }
+                   .{ TokenKind.SlashEqual,          "/=" , 2 }
                 else if (iterator.nextIs('/'))
-                    { ignoreComment(&iterator); continue; }
+                    { ignoreComment(&iterator); continue;     }
                 else
-                   .{ TokenKind.Slash,            "/" , 1 },
+                   .{ TokenKind.Slash,               "/"  , 1 },
 
             '%' => if (iterator.nextIs('='))
-                   .{ TokenKind.PercentEqual,     "%=", 2 }
+                   .{ TokenKind.PercentEqual,        "%=" , 2 }
                 else
-                   .{ TokenKind.Percent,          "%" , 1 },
+                   .{ TokenKind.Percent,             "%"  , 1 },
 
             '>' => if (iterator.nextIs('>'))
-                   .{ TokenKind.GreaterGreater,   ">>", 2 }
-                else if (iterator.nextIs('='))
-                   .{ TokenKind.GreaterEqual,     ">=", 2 }
+                if (iterator.nextBeyondIs('='))
+                   .{ TokenKind.GreaterGreaterEqual, ">>=", 3 }
                 else
-                   .{ TokenKind.Greater,          ">" , 1 },
+                   .{ TokenKind.GreaterGreater,      ">>" , 2 }
+                else if (iterator.nextIs('='))
+                   .{ TokenKind.GreaterEqual,        ">=" , 2 }
+                else
+                   .{ TokenKind.Greater,             ">"  , 1 },
 
             '<' => if (iterator.nextIs('<'))
-                   .{ TokenKind.LessLess,         "<<", 2 }
-                else if (iterator.nextIs('='))
-                   .{ TokenKind.LessEqual,        "<=", 2 }
+                if (iterator.nextBeyondIs('='))
+                   .{ TokenKind.LessLessEqual,       "<<=", 3 }
                 else
-                   .{ TokenKind.Less,             "<" , 1 },
+                   .{ TokenKind.LessLess,            "<<" , 2 }
+                else if (iterator.nextIs('='))
+                   .{ TokenKind.LessEqual,           "<=" , 2 }
+                else
+                   .{ TokenKind.Less,                "<"  , 1 },
 
-            '&' => .{ TokenKind.Ampersand,        "&" , 1 },
-            '|' => .{ TokenKind.Pipe,             "|" , 1 },
-            '^' => .{ TokenKind.Caret,            "^" , 1 },
-
-            '@' => .{ TokenKind.At,               "@" , 1 },
-
-            // TODO: assign bitwise operators
+            '&' => if (iterator.nextIs('='))
+                   .{ TokenKind.AmpersandEqual,      "&=" , 2 }
+                else
+                   .{ TokenKind.Ampersand,           "&"  , 1 },
+            '|' => if (iterator.nextIs('='))
+                   .{ TokenKind.PipeEqual,           "|=" , 2 }
+                else
+                   .{ TokenKind.CaretEqual,          "^=" , 2 },
+            '^' => if (iterator.nextIs('='))
+                   .{ TokenKind.Caret,               "|=" , 2 }
+                else
+                   .{ TokenKind.CaretEqual,          "^"  , 1 },
+            '@' => .{ TokenKind.At,                  "@"  , 1 },
 
             '"' => try parseString(
                 allocator,

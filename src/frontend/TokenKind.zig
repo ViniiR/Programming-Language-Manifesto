@@ -23,12 +23,12 @@ pub const TokenKind = enum {
     Caret,
     LessLess,
     GreaterGreater,
-    // TODO:
-    // AmpersandEqual,
-    // PipeEqual,
-    // CaretEqual,
-    // LessLessEqual,
-    // GreaterGreaterEqual,
+
+    AmpersandEqual,
+    PipeEqual,
+    CaretEqual,
+    LessLessEqual,
+    GreaterGreaterEqual,
 
     Plus,
     Minus,
@@ -43,7 +43,7 @@ pub const TokenKind = enum {
     PlusPlus,
 
     Equal,
-    DoubleEqual,
+    EqualEqual,
     ExclamationEqual,
 
     Greater,
@@ -74,8 +74,8 @@ pub const TokenKind = enum {
 
     // For,
     // While,
-    // Cont,
-    // Break,
+    // Next,
+    // Stop,
 
     // Match,
     // When,
