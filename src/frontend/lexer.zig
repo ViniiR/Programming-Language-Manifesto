@@ -332,18 +332,15 @@ fn parseNumber(
 
     var width: u32 = 1;
 
+    try iterateDigits(
+        allocator,
+        iterator,
+        &lexeme,
+        lexer_state,
+        &width,
+    );
+
     var kind: TokenKind = .IntLiteral;
-
-    while (iterator.peek()) |char| {
-        if (!isNumber(char)) {
-            break;
-        }
-        const it = iterator.next().?;
-        try lexeme.append(allocator, it);
-        lexer_state.moveForward(it);
-        width += 1;
-    }
-
     if (iterator.nextIs(DECIMAL_SEPARATOR) and isNumber(iterator.peekBeyond())) {
         kind = .FloatLiteral;
         const dot = iterator.next().?;
@@ -351,15 +348,13 @@ fn parseNumber(
         try lexeme.append(allocator, dot);
         width += 1;
 
-        while (iterator.peek()) |char| {
-            if (!isNumber(char)) {
-                break;
-            }
-            const it = iterator.next().?;
-            try lexeme.append(allocator, it);
-            lexer_state.moveForward(it);
-            width += 1;
-        }
+        try iterateDigits(
+            allocator,
+            iterator,
+            &lexeme,
+            lexer_state,
+            &width,
+        );
     }
 
     return .{ kind, lexeme.items, width };
@@ -377,4 +372,22 @@ fn isNumber(char: ?u8) bool {
         return false;
     }
     return char.? >= '0' and char.? <= '9';
+}
+
+fn iterateDigits(
+    allocator: std.mem.Allocator,
+    iterator: *lib.SliceIterator(u8),
+    lexeme: *std.ArrayList(u8),
+    lexer_state: *LexerState,
+    width: *u32,
+) !void {
+    while (iterator.peek()) |char| {
+        if (!isNumber(char)) {
+            break;
+        }
+        const it = iterator.next().?;
+        try lexeme.append(allocator, it);
+        lexer_state.moveForward(it);
+        width.* += 1;
+    }
 }
