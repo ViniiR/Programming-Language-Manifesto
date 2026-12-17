@@ -362,8 +362,10 @@ fn parseNumber(
 
 fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
     while (!iterator.nextIs('\n')) {
+        if (iterator.peek() == null) {
+            break;
+        }
         _ = iterator.next();
-        continue;
     }
 }
 
