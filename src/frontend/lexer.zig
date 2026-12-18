@@ -4,7 +4,7 @@ const main = @import("../main.zig");
 const LexerState = @import("./LexerState.zig");
 const token = @import("./token.zig");
 
-const Token = struct {
+pub const Token = struct {
     kind: token.TokenKind,
     lexeme: []const u8,
     pos: struct {
@@ -31,7 +31,7 @@ pub fn tokenize(
     stream: []const u8,
     filepath: []const u8,
     error_handler: *main.ErrorHandler,
-) !void {
+) ![]const Token {
     var keywords_map = try token.KeywordsMap.new(allocator);
     defer keywords_map.deinit();
 
@@ -229,18 +229,7 @@ pub fn tokenize(
         },
     });
 
-    for (token_list.items) |value| {
-        std.debug.print(
-            "{d}:{d}-{d}|{s}: '{s}'\n",
-            .{
-                value.pos.line,
-                value.pos.col_start,
-                value.pos.col_end,
-                @tagName(value.kind),
-                value.lexeme,
-            },
-        );
-    }
+    return try token_list.toOwnedSlice(allocator);
 }
 
 fn walkToken(

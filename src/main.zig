@@ -25,10 +25,25 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
 
     const file_content = try lib.io.readFile(arena, io, file);
-    try lexer.tokenize(arena, file_content, sub_path, &error_handler);
+    const token_list = try lexer.tokenize(arena, file_content, sub_path, &error_handler);
+    defer arena.free(token_list);
+
+    for (token_list) |value| {
+        std.debug.print(
+            "{d}:{d}-{d}|{s}: '{s}'\n",
+            .{
+                value.pos.line,
+                value.pos.col_start,
+                value.pos.col_end,
+                @tagName(value.kind),
+                value.lexeme,
+            },
+        );
+    }
 
     if (error_handler.had_error) {
         error_handler.reportAll();
+        return;
     }
 }
 
