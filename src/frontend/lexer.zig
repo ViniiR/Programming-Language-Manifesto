@@ -330,7 +330,7 @@ fn parseString(
     }
     width += 1;
 
-    return .{ token.TokenKind.StringLiteral, lexeme.items, width };
+    return .{ token.TokenKind.StringLiteral, try lexeme.toOwnedSlice(allocator), width };
 }
 
 // TODO: handle digit separators, do not allow leading or trailing, or repetition, nor one before or after '.'
@@ -373,7 +373,7 @@ fn parseNumber(
         );
     }
 
-    return .{ kind, lexeme.items, width };
+    return .{ kind, try lexeme.toOwnedSlice(allocator), width };
 }
 
 fn ignoreComment(iterator: *lib.SliceIterator(u8)) void {
