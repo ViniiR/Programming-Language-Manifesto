@@ -3,6 +3,7 @@ const lib = @import("../lib/lib.zig");
 const main = @import("../main.zig");
 const TokenKind = @import("./TokenKind.zig").TokenKind;
 const LexerState = @import("./LexerState.zig");
+const KeywordsMap = @import("./KeywordsMap.zig");
 
 const Token = struct {
     kind: TokenKind,
@@ -32,6 +33,9 @@ pub fn tokenize(
     filepath: []const u8,
     error_handler: *main.ErrorHandler,
 ) !void {
+    var keywords_map = try KeywordsMap.new(allocator);
+    defer keywords_map.deinit();
+
     var token_list = std.ArrayList(Token).empty;
     defer token_list.deinit(allocator);
 
@@ -149,6 +153,14 @@ pub fn tokenize(
                 &lexer_state,
             ),
 
+            '_', 'a'...'z', 'A'...'Z' => try parseIdentifier(
+                allocator,
+                &iterator,
+                char,
+                &lexer_state,
+                &keywords_map,
+            ),
+
             else => breakval: {
                 if (char == '#') {
                     // Special case for shebangs being allowed as
@@ -181,10 +193,15 @@ pub fn tokenize(
         };
         // zig fmt: on
 
-        switch (kind) {
+        out: switch (kind) {
             // These tokens all walk by themselves
-            .StringLiteral, .IntLiteral, .FloatLiteral => {},
+            .StringLiteral, .IntLiteral, .FloatLiteral, .Identifier => {},
             else => {
+                // Keywords in enum is quite extensive
+                if (keywords_map.get(lexeme)) |_| {
+                    break :out;
+                }
+
                 // Tokens that are not complex, e.g. At most 3 chars long and not alphanumerical
                 // don't walk by themselves
                 walkToken(&iterator, &lexer_state, char, lexeme);
@@ -317,7 +334,7 @@ fn parseString(
     return .{ TokenKind.StringLiteral, lexeme.items, width };
 }
 
-// TODO: handle decimal separators, do not allow leading or trailing, or repetition, nor one before or after '.'
+// TODO: handle digit separators, do not allow leading or trailing, or repetition, nor one before or after '.'
 fn parseNumber(
     allocator: std.mem.Allocator,
     iterator: *lib.SliceIterator(u8),
@@ -392,4 +409,44 @@ fn iterateDigits(
         lexer_state.moveForward(it);
         width.* += 1;
     }
+}
+
+fn parseIdentifier(
+    allocator: std.mem.Allocator,
+    iterator: *lib.SliceIterator(u8),
+    first_char: u8,
+    lexer_state: *LexerState,
+    keywords_map: *std.StringHashMap(TokenKind),
+) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
+    var lexeme = std.ArrayList(u8).empty;
+    errdefer lexeme.deinit(allocator);
+    try lexeme.append(allocator, first_char);
+
+    while (iterator.peek()) |current| {
+        if (!isIdentifierChar(current)) {
+            break;
+        }
+
+        iterator.skip(1);
+        lexer_state.moveForward(current);
+        try lexeme.append(allocator, current);
+    }
+
+    const kind = keywords_map.get(lexeme.items) orelse .Identifier;
+
+    const owned = try lexeme.toOwnedSlice(allocator);
+
+    return .{ kind, owned, @truncate(owned.len) };
+}
+
+fn isIdentifierChar(char: ?u8) bool {
+    if (char == null) {
+        return false;
+    }
+
+    const ch = char.?;
+    return (ch == '_') or
+        (ch >= 'A' and ch <= 'Z') or
+        (ch >= 'a' and ch <= 'z') or
+        (ch >= '0' and ch <= '9');
 }

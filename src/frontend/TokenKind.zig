@@ -64,18 +64,17 @@ pub const TokenKind = enum {
     Func,
     Return,
 
-    Const,
     Let,
+    Mut,
 
     If,
     Else,
     And,
     Or,
 
-    // For,
-    // While,
-    // Next,
-    // Stop,
+    For,
+    Next,
+    Stop,
 
     // Match,
     // When,
