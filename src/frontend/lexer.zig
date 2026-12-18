@@ -51,7 +51,7 @@ pub fn tokenize(
         const first_col = lexer_state.col;
 
         // zig fmt: off
-        const kind, const lexeme, const width: u32 =
+        var kind, const lexeme, const width: u32 =
         switch (char) {
             ' ', '\n', '\t', '\r' =>                   continue,
 
@@ -158,7 +158,6 @@ pub fn tokenize(
                 &iterator,
                 char,
                 &lexer_state,
-                &keywords_map,
             ),
 
             else => breakval: {
@@ -193,15 +192,16 @@ pub fn tokenize(
         };
         // zig fmt: on
 
-        out: switch (kind) {
+        switch (kind) {
             // These tokens all walk by themselves
-            .StringLiteral, .IntLiteral, .FloatLiteral, .Identifier => {},
-            else => {
-                // Keywords in enum is quite extensive
-                if (keywords_map.get(lexeme)) |_| {
-                    break :out;
+            .StringLiteral, .IntLiteral, .FloatLiteral => {},
+            // Identifiers/Keywords also walk by themselves
+            .Identifier => {
+                if (keywords_map.get(lexeme)) |keyword_kind| {
+                    kind = keyword_kind;
                 }
-
+            },
+            else => {
                 // Tokens that are not complex, e.g. At most 3 chars long and not alphanumerical
                 // don't walk by themselves
                 walkToken(&iterator, &lexer_state, char, lexeme);
@@ -416,7 +416,6 @@ fn parseIdentifier(
     iterator: *lib.SliceIterator(u8),
     first_char: u8,
     lexer_state: *LexerState,
-    keywords_map: *std.StringHashMap(TokenKind),
 ) !@Tuple(&.{ TokenKind, []const u8, u32 }) {
     var lexeme = std.ArrayList(u8).empty;
     errdefer lexeme.deinit(allocator);
@@ -432,11 +431,9 @@ fn parseIdentifier(
         try lexeme.append(allocator, current);
     }
 
-    const kind = keywords_map.get(lexeme.items) orelse .Identifier;
-
     const owned = try lexeme.toOwnedSlice(allocator);
 
-    return .{ kind, owned, @truncate(owned.len) };
+    return .{ .Identifier, owned, @truncate(owned.len) };
 }
 
 fn isIdentifierChar(char: ?u8) bool {
