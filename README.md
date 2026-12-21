@@ -4,7 +4,7 @@
     nightfall / main.nfall
 -->
 
-An expression-based, statically typed, scripting programming language
+A work in progress, statically typed, scripting programming language
 
 ## Shebang
 
@@ -24,29 +24,17 @@ export func main(): Void {
 
 ## Comments
 
-There are two types of comments, Normal comments are ignored, while Doc Comments are used to generate documentation:
-
-### Regular
+Comments are a single line that will be ignored by the interpreter
 ```
 // Comment example
 // Multiline
 ```
 
-### Doc
-```
-//! Doc Comment example
-//! @return: Void
-export func main(): Void {
-    // ...
-}
-```
-
-
 ## Functions
 
 Functions can only be defined in the top-level scope of a file or types,
 its name must match ```camelCase```, and
-their parameters are passed by name and order,
+their parameters are passed by order,
 all types must be explicit
 ```
 // No parameters, no return value
@@ -61,7 +49,18 @@ func getNumber(round: Bool): Float {
 
 // Calling functions
 let a = foo();
-let b: Float = getNumber(round = true);
+let b: Float = getNumber(true);
+```
+
+Function parameters can have a default value, to do that they are be upgraded
+to named parameters
+```
+// Named parameters cannot be followed by unnamed ones
+func getFoo(str: String, lowercase: Bool = false): Foo {
+    // ...
+}
+getFoo("YES", lowercase = true);
+getFoo("YES"); // uses default
 ```
 
 Functions are first-class citizens and have a proper type definition:
@@ -73,6 +72,7 @@ func foo(bar: Int): Float {}
 
 ## Control Flow
 
+TODO:
 If statements:
 ```
 if (cond) {
@@ -110,27 +110,18 @@ let foo = switch (value) {
 
 ## Variables
 
-There are two types of variables, CONSTANTS, and Regular variables:
+There are two types of variables, Constant and Mutable variables:
 
-Regular variables should be used for most things, even if they are never mutated; their names must match ```snake_case```
+Variables defined in the top level scope cannot be mutable and must be UPPERCASE
 ```
 // Implicit type
 let foo = 10;
 
-// Explicit type
-let foo2: Int = foo;
+// Mutable with explicit type
+let mut foo2: Int = foo;
 
 // Reassignment
 foo2 = 20;
-```
-
-Constants are a bit more strict, they can never be mutated and their names must match ```CONSTANT_CASE```
-```
-// Implicit type
-const FOO = 10;
-
-// Explicit type
-const FOO2: Int = FOO;
 ```
 
 Uninitialized variables are variables that should get a value later in the code, using them before that is a runtime error
@@ -147,54 +138,51 @@ year = 2026;
 
 ## Loops
 
-TODO: decide how to handle for loops and ranges
+<!-- TODO: decide how to handle for loops and ranges -->
 
-There are two types of loops, for and while:
+TODO:
+Unlike many languages, there is only one loop keyword, ```for```
+
 ```
-// It can iterate over a range(N->N) or an array
-for (0->9) |i| {
-    // i = 0, 1, ..., 8, 9
+// Equivalent to many languages' while loops
+for (true) {
+    // ...
 }
 
-// For loops can be used as expressions, but must provide an else branch, used if the loop never runs
-let foo: Int = for (0->0) |i| {
-    break 20; // unreachable
-} else {
-    break 10;
-};
-```
-
-
-```
-let i = 0;
-while (i < 10) {
-    i += 1;
+// Loop over every array item
+for (array) |item| {
+    // ...
 }
 
-// While loops can be used as expressions and must also provide an else branch to be used if the loop never runs
-let foo = while (false) true else false;
+// Traditional C style for loop
+for (let i = 0; i < 10; i += 1) {
+    // ...
+}
+
+for {
+    // Infinite loop
+}
 ```
 
-```break``` and ```cont``` statements can control the iteration of loops, ```break``` can return values from them
+There are 2 other keywords related to loops: ```next```, and ```stop```
 ```
-for (0->9) |i| {
-    // Essentially the default behaviour of a loop
-    if (i < 9) {
-        cont;
-    } else {
-        break;
+for (array) |item| {
+    if (item == 1) {
+        stop; // Stop the loop's execution
     }
+    next; Goes to the next iteration
 }
-
 ```
+TODO: add loop expressions?
 
 
 ## Payload Captures
 
+TODO:
 ```if```, ```for```, ```while```, and ```catch``` have a specialization syntax to capture payloads from Optionals, Ranges or Errors
 ```
 // For loops can capture ranges
-for (0->9) |i| {
+for (0..=9) |i| {
     // 'i' is the captured Int for each iteration in the Range
 }
 
@@ -218,6 +206,7 @@ let foo = mayFail() catch |err| match (err) {
 
 ## Labels
 
+TODO:
 Statements can have labels attached to them, you can break and continue to labels,
 they can be used to break or continue the outer loop from inside a nested loop
 ```
@@ -249,6 +238,32 @@ let foo: Int = @label {
 ```
 
 
+## Statement-Expressions
+
+TODO:
+
+
+
+<!-- TODO: reword the block expression thing -->
+## Promotions & Demotions
+
+TODO:
+Some expressions can be promoted to statements by adding a semicolon at the end of them,  
+<!-- TODO: list all expressions   -->
+Just like that, some statements can be demoted to expressions too, by also adding a semicolon at the end
+All demoted statements require an else branch, this includes: if, switch, for, and while
+```
+// Promotion
+funcCall(foo = 10);
+reassign_var = 10;
+
+// Demotion
+// Must yield the same type on all branches
+if@label (foo) {break@label 20} else {10};
+if (foo) 20 else 10;
+```
+
+
 ## Primitive Types
 
 <table>
@@ -262,21 +277,21 @@ let foo: Int = @label {
         <td>10</td>
         <td>Any number from 0-9 optionally separated by underscores _</td>
     </tr>
-    <tr>
-        <td>Int64</td>
-        <td>10i64</td>
-        <td>Same as Int literal but suffixed by i64</td>
-    </tr>
+    <!-- <tr> -->
+    <!--     <td>Int64</td> -->
+    <!--     <td>10i64</td> -->
+    <!--     <td>Same as Int literal but suffixed by i64</td> -->
+    <!-- </tr> -->
     <tr>
         <td>Float</td>
         <td>10.0</td>
-        <td>Same as Int but with a period decimal separador ., .10 is implicitly 0.10, 10. is implicitly 10.0</td>
+        <td>Same as Int but with a period decimal separador .</td>
     </tr>
-    <tr>
-        <td>Float64</td>
-        <td>10.0f64</td>
-        <td>Same as Float but suffixed by f64</td>
-    </tr>
+    <!-- <tr> -->
+    <!--     <td>Float64</td> -->
+    <!--     <td>10.0f64</td> -->
+    <!--     <td>Same as Float but suffixed by f64</td> -->
+    <!-- </tr> -->
     <tr>
         <td>Bool</td>
         <td>true</td>
@@ -286,6 +301,11 @@ let foo: Int = @label {
         <td>Void</td>
         <td>none</td>
         <td>Keyword none</td>
+    </tr>
+    <tr>
+        <td>Never</td>
+        <td></td>
+        <td>Represents a branch of a function that never returns</td>
     </tr>
 </table>
 
@@ -321,17 +341,6 @@ let array: []Int = [10, 20, 30];
 
 // Arrays can be indexed with .N
 let first = array.0;
-```
-
-
-## Tuples
-
-Tuples are a static list of elements of different types, you can define a tuple as (T, )
-```
-let tuple: (String, Int) = ("Hello", 20);
-
-// Tuples can be indexed with .N
-let string = tuple.0;
 ```
 
 
@@ -383,12 +392,8 @@ type Enum = enum {
 let foo = Enum.Yes;
 
 // Unions
-// must be tagged by a backing enum
-type Tag = enum {
-    IntegerTag,
-    FloatTag,
-};
-type Union = union(Tag) {
+// they require a backing enum that is automatically assigned with the enum keyword
+type Union = union enum {
     integer: Int,
     float: Float,
 };
@@ -460,27 +465,27 @@ let foo = Union {
         <td>Repeatedly executes block while condition is true</td>
     </tr>
     <tr>
-        <td>cont</td>
-        <td>Continues the loop's execution to next iteration</td>
+        <td>next</td>
+        <td>Go to the innermost loop's next iteration</td>
     </tr>
     <tr>
-        <td>break</td>
-        <td>Breaks the innermost loop's execution</td>
+        <td>stop</td>
+        <td>Stops the innermost loop's execution</td>
     </tr>
-    <tr>
-        <td>else (loop)</td>
-        <td>Default branch if loop-expression never runs</td>
-    </tr>
+    <!-- <tr> -->
+    <!--     <td>else (loop)</td> -->
+    <!--     <td>Default branch if loop-expression never runs</td> -->
+    <!-- </tr> -->
     <tr>
         <th colspan="4">Variables</th>
     </tr>
     <tr>
-        <td>const</td>
+        <td>let</td>
         <td>Binds immutable value to identifier</td>
     </tr>
     <tr>
-        <td>let</td>
-        <td>Assigns mutable value to identifier</td>
+        <td>mut</td>
+        <td>Specifies let binding is mutable</td>
     </tr>
     <tr>
         <th colspan="4">Functions</th>
@@ -581,16 +586,16 @@ let foo = Union {
         <td>!=</td>
         <td>Negation of Structural Equality</td>
     </tr>
-    <tr>
-        <td>Physical Equality</td>
-        <td>===</td>
-        <td>Checks if expressions are the same value in memory</td>
-    </tr>
-    <tr>
-        <td>Physical Difference</td>
-        <td>!==</td>
-        <td>Negation of Physical Equality</td>
-    </tr>
+    <!-- <tr> -->
+    <!--     <td>Physical Equality</td> -->
+    <!--     <td>===</td> -->
+    <!--     <td>Checks if expressions are the same value in memory</td> -->
+    <!-- </tr> -->
+    <!-- <tr> -->
+    <!--     <td>Physical Difference</td> -->
+    <!--     <td>!==</td> -->
+    <!--     <td>Negation of Physical Equality</td> -->
+    <!-- </tr> -->
     <tr>
         <td>Greater</td>
         <td>&gt;</td>
@@ -691,8 +696,8 @@ let foo = Union {
         <td>Bitwise XOR</td>
     </tr>
     <tr>
-        <td>NOT</td>
-        <td>~</td>
+        <td>NOT (unary)</td>
+        <td>^</td>
         <td>Bitwise NOT</td>
     </tr>
     <tr>
@@ -704,6 +709,31 @@ let foo = Union {
         <td>Right Shift</td>
         <td>&gt;&gt;</td>
         <td>Bitwise right shift</td>
+    </tr>
+    <tr>
+        <td>AND assign</td>
+        <td>&=</td>
+        <td>Bitwise AND assignment</td>
+    </tr>
+    <tr>
+        <td>OR assign</td>
+        <td>|=</td>
+        <td>Bitwise OR assignment</td>
+    </tr>
+    <tr>
+        <td>XOR assign</td>
+        <td>^=</td>
+        <td>Bitwise XOR assignment</td>
+    </tr>
+    <tr>
+        <td>Left Shift assign</td>
+        <td>&lt;&lt;=</td>
+        <td>Bitwise left shift assignment</td>
+    </tr>
+    <tr>
+        <td>Right Shift assign</td>
+        <td>&gt;&gt;=</td>
+        <td>Bitwise right shift assignment</td>
     </tr>
     <tr>
         <th colspan="4">Optionals</th>
@@ -855,8 +885,10 @@ println(#"break");
 
 ## Modules
 
-Files can export functions, types, and constants to the outside, example:
+Files can export functions, types, imports, and constants to the outside, example:
 ```
+export import "./submod" as submod;
+
 export func foo(): void {
     // ...
 }
