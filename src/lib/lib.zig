@@ -30,6 +30,14 @@ pub fn SliceIterator(comptime T: type) type {
             self.index += 1;
             return item;
         }
+        /// Returns previous value if exists, does not modify the iterator
+        pub fn peekPrevious(self: *const Self) ?T {
+            if (self.index - 1 >= self.slice.len) {
+                return null;
+            }
+
+            return self.slice[self.index - 1];
+        }
         /// Returns next value if exists, does not modify the iterator
         pub fn peek(self: *const Self) ?T {
             if (self.index >= self.slice.len) {

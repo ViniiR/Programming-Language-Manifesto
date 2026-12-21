@@ -1,8 +1,9 @@
 const std = @import("std");
 const lib = @import("lib/lib.zig");
 const lexer = @import("frontend/lexer.zig");
+const parser = @import("frontend/parser.zig");
 
-// https://craftinginterpreters.com/scanning.html
+// https://craftinginterpreters.com/parsing-expressions.html
 
 pub fn main(init: std.process.Init) !void {
     var arena_gpa = std.heap.ArenaAllocator.init(init.gpa);
@@ -28,18 +29,13 @@ pub fn main(init: std.process.Init) !void {
     const token_list = try lexer.tokenize(arena, file_content, sub_path, &error_handler);
     defer arena.free(token_list);
 
-    for (token_list) |value| {
-        std.debug.print(
-            "{d}:{d}-{d}|{s}: '{s}'\n",
-            .{
-                value.pos.line,
-                value.pos.col_start,
-                value.pos.col_end,
-                @tagName(value.kind),
-                value.lexeme,
-            },
-        );
+    if (error_handler.had_error) {
+        error_handler.reportAll();
+        return;
     }
+
+    const ast = try parser.generateAst(arena, token_list, sub_path, &error_handler);
+    _ = ast;
 
     if (error_handler.had_error) {
         error_handler.reportAll();
