@@ -8,7 +8,7 @@ A work in progress, statically typed, scripting programming language
 
 ## Shebang
 
-If the first two characters in a file are ```#!``` the first line will be ignored by the parser
+If the first two characters in a file are ```#!``` the first line will be ignored, thus allowing a UNIX shebang
 
 
 ## Hello, world!
@@ -24,7 +24,7 @@ export func main(): Void {
 
 ## Comments
 
-Comments are a single line that will be ignored by the interpreter
+Comments mark the start of a single line that will be ignored
 ```
 // Comment example
 // Multiline
@@ -32,10 +32,9 @@ Comments are a single line that will be ignored by the interpreter
 
 ## Functions
 
-Functions can only be defined in the top-level scope of a file or types,
-its name must match ```camelCase```, and
-their parameters are passed by order,
-all types must be explicit
+Functions can only be defined in the top-level scope of a file, or a type,  
+its name must match ```camelCase```, and their parameters are passed by order.  
+All types must be explicit
 ```
 // No parameters, no return value
 func foo(): Void {
@@ -52,13 +51,14 @@ let a = foo();
 let b: Float = getNumber(true);
 ```
 
-Function parameters can have a default value, to do that they are be upgraded
-to named parameters
+Function parameters can have a default value, for that they will be transformed
+into named parameters
 ```
 // Named parameters cannot be followed by unnamed ones
 func getFoo(str: String, lowercase: Bool = false): Foo {
     // ...
 }
+// ...
 getFoo("YES", lowercase = true);
 getFoo("YES"); // uses default
 ```
@@ -72,9 +72,9 @@ func foo(bar: Int): Float {}
 
 ## Control Flow
 
-TODO:
-If statements:
+If statements can contain blocks or be used as expressions
 ```
+// Proper statement, does not result in value
 if (cond) {
     // ...
 } else if (cond2) {
@@ -83,17 +83,21 @@ if (cond) {
     // ...
 }
 
-// As expression, without blocks
-let foo = if (cond) 10 else 20;
+// Statement with no blocks (expression value is discarded)
+if (cond) fun() else foo();
+
+// As expression
+let foo: Int = if (cond) 10 else 20;
 ```
 
-Match statements:
+Match statements work similarly to if statements but utilizing jump tables to match branches.  
+A comma is mandatory between branches, even with blocks, and optional after an else branch
 ```
-match ("Hello") {
-    when ("Hello") {
+match (foobarbaz) {
+    when ("foo") {
         // ...
     },
-    when ("No", "Something else") {
+    when ("bar", "baz") {
         // ...
     },
     else {
@@ -101,9 +105,10 @@ match ("Hello") {
     },
 }
 
-// As expression, without blocks
-let foo = switch (value) {
+// As expression
+let foo = match (value) {
     when (10) 10 + 20,
+    else 11,
 };
 ```
 
@@ -112,7 +117,7 @@ let foo = switch (value) {
 
 There are two types of variables, Constant and Mutable variables:
 
-Variables defined in the top level scope cannot be mutable and must be UPPERCASE
+Variables defined in the top level scope cannot be mutable and must be named in UPPERCASE
 ```
 // Implicit type
 let foo = 10;
@@ -126,8 +131,8 @@ foo2 = 20;
 
 Uninitialized variables are variables that should get a value later in the code, using them before that is a runtime error
 ```
-// Uninitialized variables are of type Void by default
-let foo; // foo: Void
+// Uninitialized variables with no type a semantic error
+let foo; // not allowed!
 
 // Proper way to define a variable that will be assigned later
 let year: Int;
@@ -138,9 +143,7 @@ year = 2026;
 
 ## Loops
 
-<!-- TODO: decide how to handle for loops and ranges -->
-
-TODO:
+TODO: should it have a range syntax, or C style for?
 Unlike many languages, there is only one loop keyword, ```for```
 
 ```
@@ -149,8 +152,8 @@ for (true) {
     // ...
 }
 
-// Loop over every array item
-for (array) |item| {
+// Loop over every collection item
+for (list) |item| {
     // ...
 }
 
@@ -160,35 +163,41 @@ for (let i = 0; i < 10; i += 1) {
 }
 
 for {
-    // Infinite loop
+    // Explicit infinite loop
 }
 ```
 
 There are 2 other keywords related to loops: ```next```, and ```stop```
 ```
-for (array) |item| {
+for (list) |item| {
     if (item == 1) {
         stop; // Stop the loop's execution
     }
-    next; Goes to the next iteration
+    next; // Goes to the next iteration
 }
 ```
-TODO: add loop expressions?
+
+Loops can have labels attached to them, these labels can be referenced by ```stop```, and ```next``` from nested loops
+```
+for@foo (list) |i| {
+    // ...
+
+    for (list2) |j| {
+        // ...
+        stop@foo;
+    }
+}
+```
 
 
 ## Payload Captures
 
-TODO:
-```if```, ```for```, ```while```, and ```catch``` have a specialization syntax to capture payloads from Optionals, Ranges or Errors
+TODO: for loop unfinished
+```if```, ```for```, and ```catch``` have a specialization syntax to capture payloads from Optionals, Ranges or Errors
 ```
 // For loops can capture ranges
 for (0..=9) |i| {
     // 'i' is the captured Int for each iteration in the Range
-}
-
-// While loops can captures optionals
-while (some_optional) |value| {
-    // 'value' will always be the T from ?T, else it never runs the loop
 }
 
 // If statements can also capture optionals
@@ -201,66 +210,6 @@ let foo = mayFail() catch |err| match (err) {
     when (error.OutOfMemory) // ...
     else // ...
 };
-```
-
-
-## Labels
-
-TODO:
-Statements can have labels attached to them, you can break and continue to labels,
-they can be used to break or continue the outer loop from inside a nested loop
-```
-// For labels
-for@foo (0->9) |i| {
-    // ...
-}
-
-// While labels
-while@foo (true) {
-    continue@foo;
-}
-
-// Block labels
-let foo = @block {
-    // ...
-};
-
-// Match labels
-```
-
-The ```break``` statement has a specialization syntax where they can return values from loop, or block expressions
-```
-// Returning values from blocks requires a label, but not for loops
-let foo: Int = @label {
-    break@label 10;
-};
-
-```
-
-
-## Statement-Expressions
-
-TODO:
-
-
-
-<!-- TODO: reword the block expression thing -->
-## Promotions & Demotions
-
-TODO:
-Some expressions can be promoted to statements by adding a semicolon at the end of them,  
-<!-- TODO: list all expressions   -->
-Just like that, some statements can be demoted to expressions too, by also adding a semicolon at the end
-All demoted statements require an else branch, this includes: if, switch, for, and while
-```
-// Promotion
-funcCall(foo = 10);
-reassign_var = 10;
-
-// Demotion
-// Must yield the same type on all branches
-if@label (foo) {break@label 20} else {10};
-if (foo) 20 else 10;
 ```
 
 
@@ -312,6 +261,7 @@ if (foo) 20 else 10;
 
 ## Optional Types
 
+<!-- TODO: should optionals exist? -->
 Optional types are a special built-in union named ```?``` they can be used as ```?T```,
 they can be assigned the ```none``` keyword to represent an empty value,
 or any expression of type T
@@ -325,36 +275,47 @@ TODO: add error keyword for special error enum
 <!-- TODO: maybe errors are a global type you append to -->
 
 
-## Ranges
+<!-- ## Ranges -->
+<!---->
+<!-- Ranges represent an iterable list of integers -->
+<!-- ``` -->
+<!-- let range: Range = 0->9; -->
+<!-- ``` -->
 
-Ranges represent an iterable list of integers
+
+## Collections
+
+A collection is a dynamic list of a single Type, you can define it with ```[]T```
 ```
-let range: Range = 0->9;
+let coll: []Int = [10, 20, 30];
+
+// They can be indexed with .N
+let first = coll.0;
 ```
 
 
-## Arrays
+## Custom Types
 
-Arrays are a dynamic list of a single Type, you can define an array type as ```[]T```
+Types can be defined with the ```type``` keyword just like a variable assignment, 
+their names must match ```PascalCase```
+
+
+### Aliases
+
 ```
-let array: []Int = [10, 20, 30];
-
-// Arrays can be indexed with .N
-let first = array.0;
+type Meters = Float;
 ```
 
-
-## Structures
+### Structures
 
 An object with fields of any type and or methods.  
-Structure methods have a special syntax if the first parameter is the same type as itself,
-it can be called with the . syntax
+Structure methods can reference itself with the special parameter ```self```
 ```
 type Foo = struct {
     bar: Int,
     baz: String,
 
-    func barBaz(self: Foo): String {
+    func barBaz(self): String {
         return "${self.bar}${self.baz}";
     }
 };
@@ -366,23 +327,9 @@ let some: Foo = Foo {
 let bar_baz = some.barBaz() == "10String";
 ```
 
+### Enumerations
 
-## Custom Types
-
-Types can be defined with the ```type``` keyword just like a variable assignment, 
-their names must match ```PascalCase```
 ```
-// Aliases
-type Meters = Float;
-
-// Structs
-type Struct = struct {
-    field: Int,
-};
-let foo = Struct {
-    field = 10,
-};
-
 // Enums
 type Enum = enum {
     Yes,
@@ -390,9 +337,13 @@ type Enum = enum {
     Maybe,
 };
 let foo = Enum.Yes;
+```
 
+### Unions
+
+```
 // Unions
-// they require a backing enum that is automatically assigned with the enum keyword
+// Unions are explicitly enumerated
 type Union = union enum {
     integer: Int,
     float: Float,
@@ -472,10 +423,6 @@ let foo = Union {
         <td>stop</td>
         <td>Stops the innermost loop's execution</td>
     </tr>
-    <!-- <tr> -->
-    <!--     <td>else (loop)</td> -->
-    <!--     <td>Default branch if loop-expression never runs</td> -->
-    <!-- </tr> -->
     <tr>
         <th colspan="4">Variables</th>
     </tr>
@@ -894,7 +841,7 @@ export func foo(): void {
 }
 ```
 
-It can be imported as following:
+It can be imported like the following:
 ```
 import "foomodule" as foomodule;
 
