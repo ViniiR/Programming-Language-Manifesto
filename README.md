@@ -32,9 +32,8 @@ Comments mark the start of a single line that will be ignored
 
 ## Functions
 
-Functions can only be defined in the top-level scope of a file, or a type,  
-its name must match ```camelCase```, and their parameters are passed by order.  
-All types must be explicit
+Functions can only be defined in the top-level scope of a file, or a type.  
+Its parameters are passed by order and all types must be explicit
 ```
 // No parameters, no return value
 func foo(): Void {
@@ -55,12 +54,12 @@ Function parameters can have a default value, for that they will be transformed
 into named parameters
 ```
 // Named parameters cannot be followed by unnamed ones
-func getFoo(str: String, lowercase: Bool = false): Foo {
+func doFoo(str: String, lowercase: Bool = false): Void {
     // ...
 }
 // ...
-getFoo("YES", lowercase = true);
-getFoo("YES"); // uses default
+doFoo("YES", lowercase = true);
+doFoo("YES"); // uses default
 ```
 
 Functions are first-class citizens and have a proper type definition:
@@ -90,10 +89,11 @@ if (cond) fun() else foo();
 let foo: Int = if (cond) 10 else 20;
 ```
 
+TODO:  
 Match statements work similarly to if statements but utilizing jump tables to match branches.  
 A comma is mandatory between branches, even with blocks, and optional after an else branch
 ```
-match (foobarbaz) {
+match (foo_bar_baz) {
     when ("foo") {
         // ...
     },
@@ -107,8 +107,8 @@ match (foobarbaz) {
 
 // As expression
 let foo = match (value) {
-    when (10) 10 + 20,
-    else 11,
+    when (10) value + 10,
+    else 20,
 };
 ```
 
@@ -117,38 +117,28 @@ let foo = match (value) {
 
 There are two types of variables, Constant and Mutable variables:
 
-Variables defined in the top level scope cannot be mutable and must be named in UPPERCASE
+Variables defined in the top level scope cannot be mutable
 ```
-// Implicit type
+// Constant
 let foo = 10;
+let foo2: Int = 10;
 
-// Mutable with explicit type
-let mut foo2: Int = foo;
+// Mutable
+let mut foo = 10;
+let mut foo2: Int = 10;
 
 // Reassignment
+foo = 20;
 foo2 = 20;
-```
-
-Uninitialized variables are variables that should get a value later in the code, using them before that is a runtime error
-```
-// Uninitialized variables with no type a semantic error
-let foo; // not allowed!
-
-// Proper way to define a variable that will be assigned later
-let year: Int;
-// ...
-year = 2026;
 ```
 
 
 ## Loops
 
-TODO: should it have a range syntax, or C style for?
 Unlike many languages, there is only one loop keyword, ```for```
-
 ```
 // Equivalent to many languages' while loops
-for (true) {
+for (condition) {
     // ...
 }
 
@@ -157,13 +147,15 @@ for (list) |item| {
     // ...
 }
 
-// Traditional C style for loop
-for (let i = 0; i < 10; i += 1) {
+// Range based loop
+for (0..!10) |i| {
+    // i: 0-9
     // ...
 }
 
 for {
     // Explicit infinite loop
+    // Requires at least one stop statement
 }
 ```
 
@@ -192,12 +184,11 @@ for@foo (list) |i| {
 
 ## Payload Captures
 
-TODO: for loop unfinished
 ```if```, ```for```, and ```catch``` have a specialization syntax to capture payloads from Optionals, Ranges or Errors
 ```
 // For loops can capture ranges
-for (0..=9) |i| {
-    // 'i' is the captured Int for each iteration in the Range
+for (0..9) |i| {
+    // 'i' is the captured Int for each iteration in that Range
 }
 
 // If statements can also capture optionals
@@ -207,8 +198,8 @@ if (some_optional) |value| {
 
 // Catch error from Error union
 let foo = mayFail() catch |err| match (err) {
-    when (error.OutOfMemory) // ...
-    else // ...
+    when (error.OutOfMemory) // ...,
+    else // ...,
 };
 ```
 
@@ -275,12 +266,17 @@ TODO: add error keyword for special error enum
 <!-- TODO: maybe errors are a global type you append to -->
 
 
-<!-- ## Ranges -->
-<!---->
-<!-- Ranges represent an iterable list of integers -->
-<!-- ``` -->
-<!-- let range: Range = 0->9; -->
-<!-- ``` -->
+## Ranges
+
+Ranges represent an iterable list of integers
+```
+let inclusive_range: Range = 0..9;   // 0 to 9
+let exclusive_range: Range = 0..!10; // 0 to 9
+
+for (inclusive_range) |i| {
+    // ...
+}
+```
 
 
 ## Collections
@@ -289,21 +285,22 @@ A collection is a dynamic list of a single Type, you can define it with ```[]T``
 ```
 let coll: []Int = [10, 20, 30];
 
-// They can be indexed with .N
-let first = coll.0;
+// They can be indexed with .[N]
+let first = coll.[0];
 ```
 
 
 ## Custom Types
 
-Types can be defined with the ```type``` keyword just like a variable assignment, 
-their names must match ```PascalCase```
+Types can be defined with the ```type``` keyword just like a variable assignment.
 
 
 ### Aliases
 
 ```
 type Meters = Float;
+
+let length: Meters = 10.4;
 ```
 
 ### Structures
@@ -354,6 +351,129 @@ let foo = Union {
 ```
 
 
+## Modules
+
+Files can export functions, types, imports, and constants to the outside, example:
+```
+export import "./submod" as submod;
+
+export func foo(): void {
+    // ...
+}
+```
+
+It can be imported like the following:
+```
+import "foomodule" as foomodule;
+
+foomodule.foo();
+```
+
+Modules can be structured in either of these two ways:
+<pre><code>
+- main.
+- mod1.
+- mod2/
+-    mod2.
+-    nested.
+</code></pre>
+
+
+## Strings
+
+Strings can be created with two double quotes as long as they are in the same line
+```
+let str: String = "Hello, world!";
+```
+
+Multiline strings can be created with ```\\```, they will span from the first character after the second backslash
+to the end of the line(only including the newline if the next line is also a multiline string);
+They are also considered raw strings, any characters in them will be stored as expected, they do not accept
+escape characters nor interpolation
+```
+let str: String = 
+    \\Hello,
+    \\ World!
+;
+```
+
+
+### String Interpolation
+
+Strings can have expressions embedded inside them using the ```${}``` symbol, anything inside the curly braces will be evaluated,  
+to use a literal ${} see String Escape Characters
+
+
+### String Escape Characters
+
+<table>
+    <tr>
+        <th>Value</th>
+        <th>Symbol</th>
+    </tr>
+    <tr>
+        <td>Newline</td>
+        <td>\n</td>
+    </tr>
+    <tr>
+        <td>Carriage Return</td>
+        <td>\r</td>
+    </tr>
+    <tr>
+        <td>Tab</td>
+        <td>\t</td>
+    </tr>
+    <tr>
+        <td>Backslash</td>
+        <td>\\</td>
+    </tr>
+    <tr>
+        <td>Double Quote</td>
+        <td>\"</td>
+    </tr>
+    <tr>
+        <td>Currency Symbol</td>
+        <td>\$</td>
+    </tr>
+</table>
+
+
+## Raw Identifiers
+
+Identifiers may contain reserved keywords, to use them you must wrap the identifier with ```#""```,
+raw identifiers are internally identical to regular ones
+```
+let #"break" = true;
+println(#"break");
+```
+
+
+## Naming rules
+
+<table>
+    <tr>
+        <td>Constant values</td>
+        <td>A-Z, 0-9, and underscores _, following CONSTANT_CASE</td>
+    </tr>
+    <tr>
+        <td>Regular variables, and fields</td>
+        <td>a-z, 0-9, and underscores _, following snake_case</td>
+    </tr>
+    <tr>
+        <td>Functions and methods</td>
+        <td>a-z, A-Z, 0-9, where the first character must be lowercase, following camelCase</td>
+    </tr>
+    <tr>
+        <td>Types and enum variants</td>
+        <td>a-z, A-Z, 0-9, where the first character must be uppercase and followed by at least one lowercase letter, following PascalCase</td>
+    </tr>
+    <tr>
+        <td>Namespaces</td>
+        <td>a-z, 0-9, where ideally only one word should exist, if more than one exists it should simply be appended to it, following lowercase</td>
+    </tr>
+</table>
+
+
 ## Keywords
 
 <table>
@@ -363,11 +483,11 @@ let foo = Union {
     </tr>
     <tr>
         <td>true</td>
-        <td>Boolean literal of 1 variant</td>
+        <td>Boolean literal 1</td>
     </tr>
     <tr>
         <td>false</td>
-        <td>Boolean literal of 0 variant</td>
+        <td>Boolean literal 0</td>
     </tr>
     <tr>
         <td>none</td>
@@ -409,11 +529,7 @@ let foo = Union {
     </tr>
     <tr>
         <td>for</td>
-        <td>Iterates for an index, checks condition and increments index</td>
-    </tr>
-    <tr>
-        <td>while</td>
-        <td>Repeatedly executes block while condition is true</td>
+        <td>Iterates for a range, collection, or condition</td>
     </tr>
     <tr>
         <td>next</td>
@@ -428,7 +544,7 @@ let foo = Union {
     </tr>
     <tr>
         <td>let</td>
-        <td>Binds immutable value to identifier</td>
+        <td>Binds value to identifier</td>
     </tr>
     <tr>
         <td>mut</td>
@@ -733,126 +849,19 @@ let foo = Union {
         <td>;</td>
         <td>Ends specific statements</td>
     </tr>
-</table>
-
-
-## Strings
-
-Strings can be created with two double quotes as long as they are in the same line
-```
-let str: String = "Hello, world!";
-```
-
-Multiline strings can be created with ```\\```, they will span from the first character after the second backslash
-to the end of the line(only including the newline if the next line is also a multiline string);
-They are also considered raw strings, any characters in them will be stored as expected, they do not accept
-escape characters nor interpolation
-```
-let str: String = 
-    \\Hello,
-    \\ World!
-;
-```
-
-
-### String Interpolation
-
-Strings can have expressions embedded inside them using the ```${}``` symbol, anything inside the curly braces will be evaluated,  
-to use a literal ${} see String Escape Characters
-
-
-### String Escape Characters
-
-<table>
     <tr>
-        <th>Value</th>
-        <th>Symbol</th>
+        <td>Concatenation</td>
+        <td>++</td>
+        <td>Concatenates strings and collections</td>
     </tr>
     <tr>
-        <td>Newline</td>
-        <td>\n</td>
+        <td>Inclusive range</td>
+        <td>..</td>
+        <td>Creates a range from two values</td>
     </tr>
     <tr>
-        <td>Carriage Return</td>
-        <td>\r</td>
-    </tr>
-    <tr>
-        <td>Tab</td>
-        <td>\t</td>
-    </tr>
-    <tr>
-        <td>Backslash</td>
-        <td>\\</td>
-    </tr>
-    <tr>
-        <td>Double Quote</td>
-        <td>\"</td>
-    </tr>
-    <tr>
-        <td>Currency Symbol</td>
-        <td>\$</td>
+        <td>Exclusive range</td>
+        <td>..!</td>
+        <td>Creates a range from two values, not including the end</td>
     </tr>
 </table>
-
-
-## Raw Identifiers
-
-Identifiers may contain reserved keywords, to use them you must wrap the identifier with ```#""```
-```
-let #"break" = true;
-println(#"break");
-```
-
-
-## Naming rules
-
-<table>
-    <tr>
-        <td>Constant values</td>
-        <td>A-Z, 0-9, and underscores _, following CONSTANT_CASE</td>
-    </tr>
-    <tr>
-        <td>Regular variables, and fields</td>
-        <td>a-z, 0-9, and underscores _, following snake_case</td>
-    </tr>
-    <tr>
-        <td>Functions and methods</td>
-        <td>a-z, A-Z, 0-9, where the first character must be lowercase, following camelCase</td>
-    </tr>
-    <tr>
-        <td>Types and enum variants</td>
-        <td>a-z, A-Z, 0-9, where the first character must be uppercase and followed by at least one lowercase letter, following PascalCase</td>
-    </tr>
-    <tr>
-        <td>Namespaces</td>
-        <td>a-z, 0-9, where ideally only one word should exist, if more than one exists it should simply be appended to it, following lowercase</td>
-    </tr>
-</table>
-
-
-## Modules
-
-Files can export functions, types, imports, and constants to the outside, example:
-```
-export import "./submod" as submod;
-
-export func foo(): void {
-    // ...
-}
-```
-
-It can be imported like the following:
-```
-import "foomodule" as foomodule;
-
-foomodule.foo();
-```
-
-Modules can be structured in either of these two ways:
-<pre><code>
-- main.
-- mod1.
-- mod2/
--    mod2.
--    nested.
-</code></pre>
